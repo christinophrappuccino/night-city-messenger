@@ -670,6 +670,7 @@ export class DataShardComposer extends BaseApplication {
       });
       // Syslog / payload run-log: Enter in a line input appends the next line.
       form.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || e.isComposing) return;
         const n = e.target?.name || '';
         let list = null;
         if (/^syslogLines__msg-/.test(n)) list = 'syslogLines';
