@@ -5,6 +5,16 @@ patch = fixes, minor = new features, major = breaking changes.
 
 ## [Unreleased]
 
+## [2.5.1] — 2026-12-02
+
+### Added
+- **Save a mailed shard to your inventory.** A shard attached to a message has a Save button, and so do the Received rows in the Shards tab. It puts a copy on your character, once per character. The copy keeps its locks and your progress on them. Money and programs on the copy arrive spent: claim the eddies and run or upload the programs from the shard in the message (a disguised program keeps its cover). A player needs a GM online. Module Settings → Shards → "Players Can Save Mailed Shards" (on by default; off = GM only).
+
+### Fixed
+- **The new-message pop-up showed raw HTML** (`<div>`) in its preview. It shows plain text.
+- **The Identity drawer showed no role.** It lists every role the character has, with its rank (Solo 4 / Netrunner 2).
+- **The composer's autosave saved the character every 30 seconds** even when the draft had not changed, and each save went to every player. It skips an unchanged draft now.
+
 ## [2.5.0] — 2026-11-20
 
 ### Added
