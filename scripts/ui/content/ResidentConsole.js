@@ -60,7 +60,7 @@ function _forgeTell(q) {
  *   comment terminated the string and the whole modal silently failed to render.
  * @param {object} o.resident     the resident record
  * @param {string} o.hostName     the terminal's name
- * @param {string} o.who          who tripped it ("V" / "the system clock")
+ * @param {string} o.who          who tripped it ("Juno" / "the system clock")
  * @param {string} [o.mailbox]    target account display name
  * @param {HTMLElement} [o.host]  element to append into (theme source)
  * @returns {Promise<'fire'|'defuse'|'later'>}

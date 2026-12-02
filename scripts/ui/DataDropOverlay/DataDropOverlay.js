@@ -12,8 +12,8 @@
  *
  *   Usage:
  *     await DataDropOverlay.play({
- *       senderName: 'V',
- *       recipientName: 'Jackie',
+ *       senderName: 'Juno',
+ *       recipientName: 'Kofi',
  *       contact: { name, email, role, tags, portrait, encrypted },
  *       network: 'CITINET',
  *       isSender: false,

@@ -383,7 +383,7 @@ const ROLE_COLORS = {
  * @returns {string} Hex color string (e.g. '#00e5ff')
  *
  * @example
- *   getAvatarColor('V')                                      // → hash-based
+ *   getAvatarColor('J')                                      // → hash-based
  *   getAvatarColor('Rogue', { role: 'fixer' })               // → '#d4a017'
  *   getAvatarColor('Ozob', { role: 'clown' }, [{id:'clown', color:'#ff0'}]) // → '#ff0'
  */

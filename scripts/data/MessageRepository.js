@@ -125,7 +125,7 @@ export class MessageRepository {
    * so a GM can find what their table forged without hunting a flat list.
    * GM-only: Folder.create is a world write. A player gets the deepest folder
    * that already exists, or null, and the caller simply leaves the journal put.
-   * @param {string[]} path — e.g. ['Data Shards', 'Player-Made', 'V']
+   * @param {string[]} path — e.g. ['Data Shards', 'Player-Made', 'Juno']
    * @returns {Promise<Folder|null>}
    */
   async getSubfolderPath(path = []) {

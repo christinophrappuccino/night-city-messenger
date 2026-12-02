@@ -150,7 +150,7 @@ function _detectHeader(cells) {
   });
   // A header must name the name or the email column, must not contain an
   // address anywhere (a header never does; a data row usually does), and must
-  // be MOSTLY header words — `Judy Alvarez,judy@mox.nc,contact` has one alias
+  // be MOSTLY header words — `Mara Quill,mara@kabuki.nc,contact` has one alias
   // hit ("contact" is a name alias) and is a data row.
   if (!hits || (map.name == null && map.email == null)) return null;
   if (cells.some(c => isValidEmail(c))) return null;

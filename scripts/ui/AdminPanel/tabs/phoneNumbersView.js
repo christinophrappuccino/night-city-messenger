@@ -782,7 +782,7 @@ let hudN = 0;
 function hudCard({ word = 'Incoming call', name, img, number = '', org = null, ring = 'steady' }) {
   const live = !!S.hudLive, now = Date.now(), id = 'gm' + (++hudN);
   const anon = !number && /^unknown/i.test(name);
-  const call = { id, from: { name, number, img: img || '', contactId: null, anon, word: word.replace(/^Incoming · /, '').replace(/^Incoming call$/, ''), ring, showOnly: 'name', org: org?.name || '', orgArt: org?.art || '' }, to: { userId: 'u', name: 'V', number: 'WAT-4471', kind: 'player' }, net: NET, mode: 'loud', state: live ? 'live' : 'ringing', startedAt: now - 2300, answeredAt: live ? now - 128000 : null, endedAt: null, outcome: null };
+  const call = { id, from: { name, number, img: img || '', contactId: null, anon, word: word.replace(/^Incoming · /, '').replace(/^Incoming call$/, ''), ring, showOnly: 'name', org: org?.name || '', orgArt: org?.art || '' }, to: { userId: 'u', name: 'Juno', number: 'WAT-4471', kind: 'player' }, net: NET, mode: 'loud', state: live ? 'live' : 'ringing', startedAt: now - 2300, answeredAt: live ? now - 128000 : null, endedAt: null, outcome: null };
   HUD_SVC.calls.set(id, call);
   // a GM client normally sees "X is calling": the preview shows what the player gets
   const html = hudOf()._callHtml({ call, role: 'callee' }, {});
@@ -806,7 +806,7 @@ const SHOWS = { ownerOrg: ['Their name, to everyone', 'Everyone sees their name 
 const TRACES = { owner: ['Who holds it', 'A Trace finds the number and the holder\'s name and picture'], label: ['The name you set', 'A Trace finds the number and the line\'s name, never who holds it'],
   place: ['Where it is', 'A Trace finds the number and where the phone is, never the person'], dead: ['The number only', 'A Trace finds the number, never a name'] };
 const orgMark = (name, art) => `<span class="ncm-r3-org">${art ? `<img src="${esc(art)}" alt="">` : ''}${esc(name)}</span>`;
-const callerName = (t) => (t.shows === 'ownerOrg' ? 'John Anderson' : t.shows === 'owner' ? 'Judy Alvarez' : t.shows === 'label' ? (t.label || t.name) : t.shows === 'number' ? 'Unknown caller' : t.shows === 'place' ? t.name + ', Kabuki' : 'Unknown caller');
+const callerName = (t) => (t.shows === 'ownerOrg' ? 'John Anderson' : t.shows === 'owner' ? 'Mara Quill' : t.shows === 'label' ? (t.label || t.name) : t.shows === 'number' ? 'Unknown caller' : t.shows === 'place' ? t.name + ', Kabuki' : 'Unknown caller');
 const typeMark = (t) => `<span class="ncm-r3-ty" style="--tc:${t.color}" data-tooltip="${tipText(t.name)} line">${esc(t.name)}</span>`;
 const typeWord = (t) => (t.word ? 'Incoming · ' + t.word : 'Incoming call');
 const typeRing = (t) => hudCard({ word: typeWord(t), name: callerName(t), img: '', ring: t.ring, number: t.shows === 'none' ? '' : sampleNumber(t), org: t.shows === 'ownerOrg' ? { name: 'Militech', art: '' } : null });
