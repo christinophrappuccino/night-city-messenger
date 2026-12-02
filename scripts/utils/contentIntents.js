@@ -35,7 +35,7 @@ export function computeMaxSiphon(banking = {}) {
  * A run — clean, failed or misfired: the program still ran — takes one; no charges set = one use.
  * @returns {boolean} may this program run (again)?
  */
-export function payloadCanRun(cd) { return !cd?.executed || Number(cd?.charges) > 0; }
+export function payloadCanRun(cd) { return !cd?.copySpent && (!cd?.executed || Number(cd?.charges) > 0); }   // a saved copy never runs (rules/shardCopy.js)
 
 /** Charges left after one more run. */
 export function chargesAfterRun(cd) {
@@ -186,6 +186,7 @@ export function applyContentIntent(contentType, cd, intent, ctx) {
     case 'deploy': {
       if (!c.deployable) return fail('not deployable');
       if (c.deployed) return fail('already deployed');
+      if (c.copySpent) return fail('a saved copy cannot run');
       // A honeypot always trips; the client can only make a clean run worse, never a decoy better.
       const tripped = !!c.honeypot || !!it.tripped;
       const name = c.name || 'UNKNOWN.exe';

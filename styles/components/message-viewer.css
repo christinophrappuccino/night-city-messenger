@@ -1647,6 +1647,38 @@
   border-color: color-mix(in srgb, var(--ncm-accent) 20%, transparent);
 }
 
+/* Save a mailed shard to the character's inventory (attachment card + Shards tab row, Discord 2026-12-02).
+   A <button> gets Foundry's width:100% / fixed height / gradient: reset them. No hover movement. */
+.ncm-app .ncm-viewer__attach-save,
+.ncm-app button.ncm-viewer__attach-save {
+  display: inline-flex !important; align-items: center; gap: 5px;
+  flex: 0 0 auto !important; width: auto !important; height: auto !important; min-height: 0 !important;
+  margin: 0 !important; padding: 3px 8px !important;
+  appearance: none; box-shadow: none !important; background-image: none !important;
+  background-color: color-mix(in srgb, var(--ncm-secondary) 8%, transparent) !important;
+  border-width: 1px !important; border-style: solid !important;
+  border-color: color-mix(in srgb, var(--ncm-secondary) 35%, transparent) !important;
+  border-radius: 3px !important;
+  color: var(--ncm-secondary) !important;
+  font-family: var(--ncm-font-ui) !important; font-size: calc(9px * var(--ncm-text-scale, 1)) !important;
+  font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.2 !important;
+  white-space: nowrap; cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.ncm-app button.ncm-viewer__attach-save i { margin: 0 !important; line-height: 1 !important; }
+.ncm-app button.ncm-viewer__attach-save:hover,
+.ncm-app button.ncm-viewer__attach-save:focus-visible {
+  background-color: color-mix(in srgb, var(--ncm-secondary) 18%, transparent) !important;
+  border-color: var(--ncm-secondary) !important;
+}
+.ncm-app button.ncm-viewer__attach-save:disabled { opacity: 0.5; cursor: progress; }
+.ncm-app .ncm-viewer__attach-save.is-done {
+  cursor: default;
+  color: var(--ncm-success, var(--ncm-secondary)) !important;
+  border-color: color-mix(in srgb, var(--ncm-success, var(--ncm-secondary)) 30%, transparent) !important;
+  background-color: transparent !important;
+}
+
 
 /* ═══════════════════════════════════════════════════════════
    §18  SHARED (Buttons, Pills, Sort Dropdown)

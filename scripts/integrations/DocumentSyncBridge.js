@@ -26,7 +26,7 @@
  */
 
 import { MODULE_ID, EVENTS } from '../utils/constants.js';
-import { log, resolveDisplayName } from '../utils/helpers.js';
+import { log, resolveDisplayName, htmlToPreview } from '../utils/helpers.js';
 import { MessageRepository } from '../data/MessageRepository.js';
 import { wireMailRevision } from '../utils/mailRevision.js';
 
@@ -353,7 +353,7 @@ export class DocumentSyncBridge {
       from: msgFlags.from,
       fromName,
       subject: msgFlags.subject,
-      preview: (msgFlags.body || '').substring(0, 100),
+      preview: htmlToPreview(msgFlags.body, 100),
       priority: msgFlags.priority || 'normal',
       anonymous: msgFlags.anonymous || null,
       source: 'document-sync',

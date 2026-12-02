@@ -155,9 +155,9 @@ export class ProgramDeckApp extends BaseApplication {
     const tag = `<span class="ncm-pd-tag ncm-pd-tag--known"><i class="fas fa-check"></i>Identified</span>`;
     const threat = `<span class="ncm-pd-threat">${[0, 1, 2, 3].map((j) => `<b class="${j < v.threat ? 'on' : ''}"></b>`).join('')}</span> ${THREAT_WORD[v.threat]}`;
     const isMal = e.contentType === CONTENT_TYPES.MALWARE;
-    const spent = isMal ? cd.deployed : cd.executed;
+    const spent = cd.copySpent || (isMal ? cd.deployed : cd.executed);
     const goBtn = spent
-      ? `<button class="ncm-pd-btn" disabled style="opacity:.5"><i class="fas fa-check"></i>${isMal ? 'Deployed' : 'Executed'}</button>`
+      ? `<button class="ncm-pd-btn" disabled style="opacity:.5"><i class="fas ${cd.copySpent ? 'fa-clone' : 'fa-check'}"></i>${cd.copySpent ? 'Spent copy' : isMal ? 'Deployed' : 'Executed'}</button>`
       : `<button class="ncm-pd-btn ncm-pd-btn--go" data-act="${isMal ? 'deploy' : 'execute'}" data-v="${e.id}"><i class="fas ${isMal ? 'fa-bolt' : 'fa-play'}"></i>${isMal ? 'Deploy' : 'Execute'}</button>`;
     return `<div class="ncm-pd-detail__does">It <b>${esc(v.blurb)}</b>.</div>
       <div class="ncm-pd-facts">

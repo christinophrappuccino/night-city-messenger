@@ -456,7 +456,7 @@ await ok('the viewer resolves attachments through ONE resolver: uuid â†’ world â
   const order = ['fromUuidSync(uuid)', 'game.items?.get(id)', 'game.actors?.get(this.actorId)', 'for (const a of game.actors'].map((k) => body.indexOf(k));
   assert.ok(order.every((i) => i >= 0), 'all four lookups present');
   assert.deepStrictEqual([...order].sort((a, b) => a - b), order, 'in that order');
-  assert.strictEqual((viewer.match(/_resolveAttachedShard\(/g) || []).length, 4, 'defined once, used by _openShard, _openAttachment and _buildShardItems');
+  assert.strictEqual((viewer.match(/_resolveAttachedShard\(/g) || []).length, 6, 'defined once, used by _openShard, _openAttachment, _buildShardItems, the attachment Save button and _saveShard');
   assert.ok(!/game\.items\.get\(att\.itemId\)/.test(viewer), 'no bare id-only attachment lookup remains');
   assert.ok(!/game\.items\?\.get\(att\.itemId\)/.test(viewer));
 });
@@ -469,7 +469,7 @@ await ok('both shard click surfaces carry the uuid for the resolver', () => {
 await ok('a missing shard is reported as gone, never as "not in your inventory"', () => {
   const viewer = read('scripts/ui/MessageViewer/MessageViewerApp.js');
   assert.ok(!viewer.includes('Data shard not found in inventory'));
-  assert.strictEqual((viewer.match(/SHARD_GONE_MSG/g) || []).length, 3);
+  assert.strictEqual((viewer.match(/SHARD_GONE_MSG/g) || []).length, 4);   // + _saveShard
 });
 await ok('the dormant encrypted-attachment breach panel only renders for an attachment with its OWN ice block', () => {
   const viewer = read('scripts/ui/MessageViewer/MessageViewerApp.js');

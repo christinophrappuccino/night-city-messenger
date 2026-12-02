@@ -194,6 +194,9 @@ async function _writeContentData(page, newContentData) {
  * character must be theirs.
  * @returns {{ok:true, page, user, actor}|{ok:false, why:string}}
  */
+/** What a player is told when they try to run a program on a saved copy of a shard (rules/shardCopy.js). */
+const COPY_SPENT_MSG = 'NCM | This is a saved copy — its programs are spent. Run the one on the original.';
+
 export function checkContentSender(messageId, senderId, actorId = null) {
   const user = senderId ? game.users?.get(senderId) : null;
   if (!user) return { ok: false, why: 'unknown sender' };
@@ -732,6 +735,7 @@ export async function runMalwareDeploy({ actor, raw, messageId, sourceLabel = 't
   const name = cd.name || 'UNKNOWN.exe';
   if (!cd.deployable) { ncmNotify.warn('NCM | This binary is quarantined — it cannot be run from here.'); return null; }
   if (cd.deployed) { ncmNotify.warn('NCM | Already executed.'); return null; }
+  if (cd.copySpent) { ncmNotify.warn(COPY_SPENT_MSG); return null; }
 
   // Optional gate: deploying can require a roll (`deploySkill`/`deployDV`) —
   // e.g. a Basic Tech / Interface check to run it cleanly; default off.
@@ -831,6 +835,7 @@ export async function runPayloadExecute({ actor, raw, messageId, sourceLabel = '
   const name = cd.name || 'PROGRAM.EXE';
   // The GM applies the effect (audit DATA-20): without one the roll would be spent for nothing.
   if (!canPersistContent()) return null;
+  if (cd.copySpent) { ncmNotify.warn(COPY_SPENT_MSG); return null; }
   // Each run spends a charge (audit DATA-08); no charges left = used up.
   if (!payloadCanRun(cd)) { ncmNotify.warn('NCM | This program has no charges left.'); return null; }
 
@@ -973,7 +978,7 @@ export function checkPayloadRequest(data, senderId) {
   const cd = f.contentData || {};
   if (data.kind === 'malware') {
     if (f.contentType !== 'malware') return { ok: false, why: 'not a malware entry' };
-    if (!cd.deployable || cd.deployed || cd.honeypot) return { ok: false, why: 'that malware cannot run cleanly' };
+    if (!cd.deployable || cd.deployed || cd.honeypot || cd.copySpent) return { ok: false, why: 'that malware cannot run cleanly' };
     const t = cd.effect?.type;
     if (!t || (t === 'adjudicate' && !cd.effect?.macroId)) return { ok: false, why: 'that malware has no effect' };
     return { ok: true };

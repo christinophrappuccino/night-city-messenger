@@ -49,6 +49,8 @@ import { getThreadMessages } from '../../utils/threading.js';
 import { cleanHtml } from '../../utils/richText.js';
 import { formatCyberDate, resolveMediaEmbed, resolveAnonSender, resolveAnonRecipient, resolveDisplayName, resolveDisplayPortrait, directoryEntryFor, canEncode as canEncodeShard, chatCardTime, isHiddenCharacter, isSelectableCharacter, getSetting, log } from '../../utils/helpers.js';
 import { adjustWealth } from '../../utils/wealth.js';
+import { roleItems, roleRank } from '../../utils/cpr.js';
+import { saveRefusal } from '../../rules/shardCopy.js';
 import { playerConfirm, playerDialog } from '../../utils/adminTheme.js';
 import { selfKeys } from '../../utils/participants.js';
 import { showNamePicker } from '../../utils/namePicker.js';
@@ -837,9 +839,10 @@ export class MessageViewerApp extends BaseApplication {
     const netPillBars = [1, 2, 3, 4].map(i => ({ active: i <= activeBarCount }));
 
     // ── v3.2: Identity drawer data ──
-    const viewingAsRole = viewingActor?.system?.role
-      || viewingActor?.system?.lifepath?.role
-      || '';
+    // Every role the character holds, with its rank (CPR roles are actor items, and a character can have several).
+    const viewingAsRole = roleItems(viewingActor)
+      .map((r) => { const rank = roleRank(r); return rank ? `${r.name} ${rank}` : r.name; })
+      .filter(Boolean).join(' / ');
     const ownedCharacters = game.user.isGM ? [] : this._buildOwnedCharacters();
 
     // ── Ambient Network State Strips ──
@@ -2814,6 +2817,40 @@ export class MessageViewerApp extends BaseApplication {
 
   /** The one message for a shard attachment whose item no longer exists anywhere. */
   static get SHARD_GONE_MSG() { return `That ${T('one', 'lower')} no longer exists where it was sent from — ask your GM.`; }
+
+  /**
+   * The Save button on a mailed shard (DataShardService.saveStatus decides). null = no button: the inbox is not a
+   * character's, the shard is already theirs, it was wiped, or the GM switched saving off for players.
+   * @param {Item|null} item
+   * @returns {{state: string, label: string, icon: string, tip: string, disabled?: boolean}|null}
+   */
+  _shardSaveButton(item) {
+    const actor = game.actors?.get(this.actorId);
+    const svc = game.nightcity?.dataShardService;
+    if (!item || !actor?.isOwner || typeof svc?.saveStatus !== 'function') return null;
+    const st = svc.saveStatus(item, actor);
+    switch (st.code) {
+      case 'ok': return { state: 'ready', label: 'Save', icon: 'fas fa-download', tip: `Save a copy of this ${T('one', 'lower')} to ${actor.name}'s inventory` };
+      case 'saved': return { state: 'done', label: 'Saved', icon: 'fas fa-check', tip: `A copy is in ${actor.name}'s inventory`, disabled: true };
+      case 'once': return { state: 'done', label: 'Saved', icon: 'fas fa-check', tip: saveRefusal('once'), disabled: true };
+      default: return null;
+    }
+  }
+
+  /** Save a copy of a mailed shard to this inbox's character (the GM writes it; a player asks the GM). */
+  async _saveShard(itemId, itemUuid, messageId, btn) {
+    const item = this._resolveAttachedShard({ itemId, itemUuid });
+    if (!item) { ncmNotify.warn(MessageViewerApp.SHARD_GONE_MSG); return; }
+    const actor = game.actors?.get(this.actorId);
+    if (btn) btn.disabled = true;
+    const r = await game.nightcity?.dataShardService?.saveToInventory?.(item, actor, { messageId: messageId || null });
+    if (r?.success) ncmNotify.info(`${item.name} saved to ${actor?.name}'s inventory.`);
+    else {
+      ncmNotify.warn(r?.error || saveRefusal(r?.code));
+      if (btn) btn.disabled = false;
+    }
+    this.render();
+  }
 
   /**
    * Resolve a shard attachment to the live Item, wherever it lives.
@@ -4929,6 +4966,7 @@ export class MessageViewerApp extends BaseApplication {
         thumbIcon: isShard ? 'fas fa-microchip' : isImage ? 'fas fa-image' : (att.icon || 'fas fa-file'),
         thumbSrc: isImage && att.path ? att.path : null,
         nameStyle: '',
+        save: isShard ? this._shardSaveButton(this._resolveAttachedShard(att)) : null,
       });
     }
 
@@ -5121,6 +5159,8 @@ export class MessageViewerApp extends BaseApplication {
           isReceived: true,
           isEncrypted,
           fragmentCount: null,
+          messageId: msg.messageId,
+          save: this._shardSaveButton(item),
           // Directory name → stored name → actor label → address (the standing
           // precedence; it used to print the raw actor label).
           fromName: (msg.from || msg.fromActorId || msg.fromContactId)
@@ -5959,6 +5999,10 @@ const VIEWER_ACTIONS = {
   'open-shard': async function (target, messageId) {
     const host = target.closest('[data-item-id]');
     this._openShard(host?.dataset.itemId, host?.dataset.itemUuid);
+  },
+  'save-shard': async function (target, messageId) {
+    const host = target.closest('[data-item-id]');
+    await this._saveShard(host?.dataset.itemId, host?.dataset.itemUuid, messageId || host?.dataset.shardMessage, target);
   },
   'filter-shards': async function (target, messageId) {
     this._filterShards(target.dataset.shardFilter, target);

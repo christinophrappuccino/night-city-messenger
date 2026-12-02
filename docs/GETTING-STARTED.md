@@ -206,7 +206,7 @@ Almost anything can be locked. Encrypted photos, blacked-out paragraphs, hidden 
 
 The shard is a normal Item. Hand it over however you like: drop it as loot, put it on a body, trade it, attach it to a message, or put it on the map (Part 6). The player cracks it open with a skill check. There's a whole animated hacking sequence, and lockouts if they keep failing.
 
-**Attaching one to a message.** In the composer, the microchip button is **Attach Data Shard**. It opens a searchable list of every shard you can reach (yours, the world's, other characters' for the GM), and you can tick several at once. The player opens it straight from the message, and it's also listed on the Agent's **Shards** tab.
+**Attaching one to a message.** In the composer, the microchip button is **Attach Data Shard**. It opens a searchable list of every shard you can reach (yours, the world's, other characters' for the GM), and you can tick several at once. The player opens it straight from the message, and it's also listed on the Agent's **Shards** tab. A **Save** button beside it puts a copy in that character's inventory: their own item with its own copy of every entry, once per character, with any eddies, bank account or program on the copy already spent (a disguised program keeps its cover). Switch it off for players in Module Settings → Shards ("Players Can Save Mailed Shards"); you can always do it.
 
 You do **not** need to give players permission on the shard. When a player breaks into a shard they don't own, the module asks the GM's client to record it, so the reveal is never spoiled by a permissions change.
 

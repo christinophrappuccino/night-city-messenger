@@ -124,6 +124,8 @@ export const SOCKET_OPS = Object.freeze({
   SHARD_CONVERT_RESULT:  'shard:convertResult',
   SHARD_UNCONVERT_REQUEST: 'shard:unconvertRequest',
   SHARD_UNCONVERT_RESULT:  'shard:unconvertResult',
+  SHARD_SAVE_REQUEST:      'shard:saveRequest',   // a player saves a copy of a mailed shard to their gear
+  SHARD_SAVE_RESULT:       'shard:saveResult',
   ANON_TRACE_REQUEST:      'anon:traceRequest',
   TERMINAL_EXFIL_REQUEST:  'terminal:exfilRequest',
   TERMINAL_NET_REQUEST:    'terminal:netRequest',
@@ -255,6 +257,8 @@ export const SOCKET_TRUST = Object.freeze({
   SHARD_CONVERT_RESULT: 'result',
   SHARD_UNCONVERT_REQUEST: 'request',
   SHARD_UNCONVERT_RESULT: 'result',
+  SHARD_SAVE_REQUEST: 'request',
+  SHARD_SAVE_RESULT: 'result',
   ANON_TRACE_REQUEST: 'request',
   TERMINAL_EXFIL_REQUEST: 'request',
   TERMINAL_NET_REQUEST: 'request',

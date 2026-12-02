@@ -14,9 +14,11 @@
 
 import { ncmNotify } from '../utils/notify.js';
 import { MODULE_ID, EVENTS, SOCKET_OPS, DEFAULTS, ENCRYPTION_TYPES, FAILURE_MODES, CONTENT_TYPES, SHARD_PRESETS } from '../utils/constants.js';
-import { log, isGM, generateId, userOwnsActor } from '../utils/helpers.js';
+import { log, isGM, generateId, userOwnsActor, getSetting } from '../utils/helpers.js';
 import { adjustWealth } from '../utils/wealth.js';
-import { userCanReachShard, sanitizeSessionUpdates, shardCanSelfDestruct } from '../utils/shardAccess.js';
+import { userCanReachShard, userHasItemInMail, sanitizeSessionUpdates, shardCanSelfDestruct } from '../utils/shardAccess.js';
+import { awaitGmResult } from '../utils/gmRequest.js';
+import { saveRefusal, copyPageData, copyItemData } from '../rules/shardCopy.js';
 import { withShardPrefix, restorePatch } from '../utils/shardNaming.js';
 import { shardTerm as T, withArticle } from '../utils/shardTerm.js';
 import { serializeMethods, itemKey } from '../utils/serialize.js';
@@ -1801,6 +1803,113 @@ export class DataShardService {
   }
 
   // ═══════════════════════════════════════════════════════════
+  //  PUBLIC API — Save a mailed shard to inventory (Discord, 2026-12-02)
+  // ═══════════════════════════════════════════════════════════
+
+  /**
+   * May this character save a copy of this shard into their inventory? (What the copy is: rules/shardCopy.js.)
+   * The viewer draws its Save button from this; the GM reads it again before landing a relayed save.
+   * @param {Item} item the shard as it was mailed
+   * @param {Actor} actor the character who gets the copy
+   * @param {{asGM?: boolean}} [o] asGM: the setting and the once-per-character rule do not apply
+   * @returns {{ok: boolean, code: string, copy?: Item}} code: ok | no-actor | not-shard | own | saved | destroyed | off | once
+   */
+  saveStatus(item, actor, { asGM = isGM() } = {}) {
+    if (!actor?.items) return { ok: false, code: 'no-actor' };
+    if (!item || !this.isDataShard(item)) return { ok: false, code: 'not-shard' };
+    if (item.parent && item.parent.id === actor.id) return { ok: false, code: 'own' };
+    const copy = actor.items.find?.((i) => i.getFlag?.(MODULE_ID, 'savedFrom')?.uuid === item.uuid);
+    if (copy) return { ok: false, code: 'saved', copy };
+    if (this._getState(item).destroyed) return { ok: false, code: 'destroyed' };
+    if (!asGM && getSetting('shardSaveToInventory', true) === false) return { ok: false, code: 'off' };
+    if (!asGM && item.getFlag(MODULE_ID, 'savedBy')?.[actor.id]) return { ok: false, code: 'once' };
+    return { ok: true, code: 'ok' };
+  }
+
+  /**
+   * Save a copy of a mailed shard into a character's inventory. A GM writes it; a player asks the GM.
+   * @param {Item} item
+   * @param {Actor} actor
+   * @param {{messageId?: string}} [o] the message it was attached to (recorded on the copy)
+   * @returns {Promise<{success: boolean, code?: string, error?: string, itemId?: string}>}
+   */
+  async saveToInventory(item, actor, { messageId = null } = {}) {
+    const st = this.saveStatus(item, actor);
+    if (!st.ok) return { success: false, code: st.code, error: saveRefusal(st.code) };
+    if (isGM()) return this._saveChecked(item, actor, { messageId, asGM: true });
+    if (!actor.isOwner) return { success: false, code: 'not-owner', error: saveRefusal('not-owner') };
+    const sm = this.socketManager;
+    if (!sm || !game.users?.activeGM) return { success: false, code: 'no-gm', error: saveRefusal('no-gm') };
+    return awaitGmResult(sm, SOCKET_OPS.SHARD_SAVE_RESULT, (requestId) => sm.emit(SOCKET_OPS.SHARD_SAVE_REQUEST, {
+      requestId, userId: game.user?.id, itemUuid: item.uuid, actorId: actor.id, messageId,
+    }), { timeoutMs: 15000, timeoutValue: { success: false, code: 'timeout', error: saveRefusal('timeout') } });
+  }
+
+  /**
+   * GM side of SHARD_SAVE_REQUEST. The sender must own the character and have the shard in mail they can read
+   * (a shard reached through a pin or a link is not theirs to copy); the status is read again here.
+   * @param {object} data { itemUuid, actorId, messageId }
+   * @param {string|null} senderId the server-verified sender
+   */
+  async handleSaveRequest(data = {}, senderId = null) {
+    if (!isGM()) return { success: false, code: 'refused' };
+    let item = null;
+    try { item = data.itemUuid ? fromUuidSync(data.itemUuid) : null; } catch { item = null; }
+    const actor = game.actors?.get(data.actorId);
+    if (!item || !actor) return { success: false, code: 'gone', error: saveRefusal('gone') };
+    const who = game.users?.get(senderId)?.name || 'unknown sender';
+    if (!userOwnsActor(senderId, actor) || !userHasItemInMail(senderId, item)) {
+      log.warn(`Shard save refused: ${who} asked to copy "${item.name}" into ${actor.name}`);
+      return { success: false, code: 'refused', error: saveRefusal('refused') };
+    }
+    return this._saveChecked(item, actor, { messageId: data.messageId, asGM: !!game.users?.get(senderId)?.isGM });
+  }
+
+  /** @private GM: read the status again and write — one at a time per character (serialized below), so a double click makes one copy. */
+  async _saveChecked(item, actor, { messageId = null, asGM = false } = {}) {
+    const st = this.saveStatus(item, actor, { asGM });
+    if (!st.ok) return { success: false, code: st.code, error: saveRefusal(st.code) };
+    return this._saveCopy(item, actor, { messageId });
+  }
+
+  /** @private GM: write the copy — its own journal of copied entries, then the item, then `savedBy` on the original. */
+  async _saveCopy(item, actor, { messageId = null } = {}) {
+    let journal = null;
+    try {
+      const at = new Date().toISOString();
+      const source = this._getLinkedJournal(item);
+      // Fresh entry ids: the GM's content writes find an entry by id in ANY journal (rules/shardCopy.js).
+      const suffix = generateId().slice(0, 8);
+      const pages = [...(source?.pages ?? [])].map((p) => copyPageData(p.toObject(), { newId: (id) => `${id}-c-${suffix}` }));
+      const repo = game.nightcity?.messageRepository;
+      const folder = (await repo?.getSubfolderPath?.(['Data Shards', 'Saved', actor.name])) ?? (await repo?.getShardFolder?.());
+      journal = await JournalEntry.create({
+        name: `${item.name} — Shard`,
+        ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER },
+        folder: folder?.id || null,
+        flags: { [MODULE_ID]: { type: 'data-shard', savedFrom: item.uuid } },
+        pages,
+      });
+      const data = copyItemData(item.toObject(), {
+        state: this._getState(item), actorId: actor.id, journalId: journal.id,
+        from: { uuid: item.uuid, name: item.name, messageId, at },
+      });
+      const [copy] = await actor.createEmbeddedDocuments('Item', [data]);
+      if (!copy) throw new Error('the item was not created');
+      await journal.setFlag(MODULE_ID, 'linkedItemId', copy.id).catch(() => {});
+      // Once per character: deleting the copy and saving again would hand back spent charges and lockouts.
+      await item.setFlag(MODULE_ID, `savedBy.${actor.id}`, at).catch((e) => log.warn(`Shard save: could not mark "${item.name}" as saved: ${e.message}`));
+      this.soundService?.play('shard-insert');
+      log.info(`"${item.name}" saved to ${actor.name}'s inventory (journal ${journal.id})`);
+      return { success: true, itemId: copy.id, itemUuid: copy.uuid };
+    } catch (err) {
+      if (journal) await journal.delete().catch(() => {});
+      log.error(`Shard save failed: ${err.message}`);
+      return { success: false, code: 'failed', error: saveRefusal('failed') };
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════
   //  PRIVATE — Shard Destruction
   // ═══════════════════════════════════════════════════════════
 
@@ -2289,3 +2398,4 @@ export class DataShardService {
 // whole state block, so two at once undid each other. Integrity hits queue too (INT-09: a hit was lost).
 serializeMethods(DataShardService.prototype, ['_writeDecrypted', '_updateActorSession'], (args) => itemKey('shard', args[0]));
 serializeMethods(DataShardService.prototype, ['degradeIntegrity'], (args) => itemKey('shardIntegrity', args[0]));
+serializeMethods(DataShardService.prototype, ['_saveChecked'], (args) => itemKey('shardSave', args[1]));

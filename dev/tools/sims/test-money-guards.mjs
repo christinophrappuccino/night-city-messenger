@@ -120,7 +120,8 @@ const sf = read('scripts/ui/content/SiphonFlow.js');
 const body = (name) => { const i = sf.indexOf(`export async function ${name}(`); return sf.slice(i, i + 700); };
 ok(/if \(!canPersistContent\(\)\) return;/.test(body('runSiphon')), 'runSiphon checks for a GM first');
 ok(/if \(!canPersistContent\(\)\) return null;/.test(body('runPayloadExecute')), 'runPayloadExecute checks for a GM first');
-ok(!/charges > 1/.test(sf) && /canRun: !cd\.executed \|\| \(isActive === false && payloadCanRun\(cd\)\)/.test(read('scripts/ui/content/ContentRenderers.js')), 'every charge check uses the one rule');
+// (a saved shard copy's programs never run: `!cd.copySpent &&` in front, 2026-12-02)
+ok(!/charges > 1/.test(sf) && /canRun: !cd\.copySpent && \(!cd\.executed \|\| \(isActive === false && payloadCanRun\(cd\)\)\)/.test(read('scripts/ui/content/ContentRenderers.js')), 'every charge check uses the one rule');
 
 console.log(`test-money-guards: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

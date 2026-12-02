@@ -48,19 +48,12 @@ export function userCanReachItem(userId, item, kind = 'shard') {
   if (owner?.documentName === 'Actor' || owner?.items) {
     if (owner.testUserPermission?.(user, LEVEL('OWNER', 3))) return true;
   }
-  const uuid = item.uuid, id = item.id, worldItem = !owner;
+  const uuid = item.uuid;
   const OBSERVER = LEVEL('OBSERVER', 2);
   const game = globalThis.game;
 
   // Attached to a message they can read.
-  for (const j of each(game.journal)) {
-    for (const p of each(j.pages)) {
-      const atts = flag(p, 'attachments');
-      if (!Array.isArray(atts) || !atts.length) continue;
-      if (!atts.some((a) => a && (a.itemUuid === uuid || (worldItem && a.itemId === id)))) continue;
-      if (p.testUserPermission?.(user, OBSERVER)) return true;
-    }
-  }
+  if (userHasItemInMail(userId, item)) return true;
   // A map pin or step-on area that is not hidden.
   for (const s of each(game.scenes)) {
     for (const n of each(s.notes)) {
@@ -84,6 +77,30 @@ export function userCanReachItem(userId, item, kind = 'shard') {
   // A macro they own (the hotbar access macro).
   for (const mac of each(game.macros)) {
     if (flag(mac, 'access')?.id === uuid && mac.testUserPermission?.(user, LEVEL('OWNER', 3))) return true;
+  }
+  return false;
+}
+
+/**
+ * Is this item attached to a message this user can read? GM-side; a full scan of the mail journals.
+ * The "Save to inventory" relay asks only this: a shard reached any other way (a pin, a link) is not mail.
+ * @param {string} userId the server-verified sender
+ * @param {Item} item
+ * @returns {boolean}
+ */
+export function userHasItemInMail(userId, item) {
+  const user = userId ? globalThis.game?.users?.get(userId) : null;
+  if (!user || !item) return false;
+  if (user.isGM) return true;
+  const uuid = item.uuid, id = item.id, worldItem = !item.parent;
+  const OBSERVER = LEVEL('OBSERVER', 2);
+  for (const j of each(globalThis.game?.journal)) {
+    for (const p of each(j.pages)) {
+      const atts = flag(p, 'attachments');
+      if (!Array.isArray(atts) || !atts.length) continue;
+      if (!atts.some((a) => a && (a.itemUuid === uuid || (worldItem && a.itemId === id)))) continue;
+      if (p.testUserPermission?.(user, OBSERVER)) return true;
+    }
   }
   return false;
 }

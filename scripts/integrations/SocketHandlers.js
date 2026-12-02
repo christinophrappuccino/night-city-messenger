@@ -198,6 +198,20 @@ export class SocketHandlers {
       }
     });
 
+    // ─── Save a mailed shard to inventory ─────────────────
+    // The copy's journal is a world document, so the GM writes the copy (DataShardService.handleSaveRequest
+    // checks the sender owns the character and has the shard in their mail). One GM answers.
+    socketManager.register(SOCKET_OPS.SHARD_SAVE_REQUEST, async (data, sender) => {
+      if (!isPrimaryGM()) return;   // one GM handles each request (INT-01)
+      let result = { success: false, code: 'failed' };
+      try {
+        result = (await game.nightcity?.dataShardService?.handleSaveRequest(data, sender)) || result;
+      } catch (err) {
+        log.error('Shard save relay failed:', err);
+      }
+      socketManager.emit(SOCKET_OPS.SHARD_SAVE_RESULT, { ...result, requestId: data?.requestId, userId: sender });
+    });
+
     // ─── Player Shard INTEGRITY Relay ─────────────────────
     // A player's failed breach / reconstruct / repair / salvage writes the item's
     // integrity and the GM-owned shard journal — the GM lands it.

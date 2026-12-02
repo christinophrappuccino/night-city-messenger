@@ -263,10 +263,11 @@ export class Phase6Verification {
       if (M.resolveShardEditing({ playerMade: { actorId: 'x' } }) !== 'maker') problems.push('a player-made shard must default to maker');
       if (M.resolveShardEditing({ playerEditing: 'qualified' }) !== 'qualified') problems.push('an explicit rule must win');
       if (typeof H.canEditShard !== 'function') problems.push('canEditShard missing');
-      for (const fn of ['handleStateRequest', 'reencodeShard', '_writeDecrypted', '_relayState', '_canWriteItem']) {
+      for (const fn of ['handleStateRequest', 'reencodeShard', '_writeDecrypted', '_relayState', '_canWriteItem', 'saveStatus', 'saveToInventory', 'handleSaveRequest']) {
         if (typeof ds?.[fn] !== 'function') problems.push(`dataShardService.${fn} missing`);
       }
       if (!SOCKET_OPS.SHARD_STATE_REQUEST) problems.push('SHARD_STATE_REQUEST op missing');
+      if (!SOCKET_OPS.SHARD_SAVE_REQUEST || !SOCKET_OPS.SHARD_SAVE_RESULT) problems.push('SHARD_SAVE_REQUEST / RESULT ops missing');
       if (typeof game.nightcity?.openEncoder !== 'function') problems.push('openEncoder launcher missing');
       const cfg = M.resolveEncoderConfig(game.nightcity?.settingsManager?.getEncoderConfigRaw?.() ?? {});
       if (typeof cfg.reencode?.allowed !== 'boolean') problems.push('reencode.allowed is not resolved');

@@ -51,6 +51,7 @@ That's all the setup there is. NPCs and other players can now message you at tha
 - **Share to chat:** posts a message as a chat card. Anyone reading the card who doesn't have the sender in their contacts gets an **Add contact** button on it.
 - **Money:** a message can have eddies attached. Click **Claim** and the money goes to your character sheet. It can only be claimed once.
 - **Attached shards:** open them from the message. They're also listed on the **Shards** tab. Its search box finds them by name or by who sent them, and the arrow keys and Enter open one.
+- **Saving a shard to your inventory:** a shard attached to a message has a **Save** button. It puts a copy in your character's inventory (your GM must be online). The copy keeps its locks and your progress on them. Money and programs on it arrive spent (programs read "Spent copy"): claim the money and run or upload the programs from the shard in the message. Each character can save a shard once.
 - **Keys:** the bar at the bottom of the inbox lists the keys that work on the tab you are on. On **Calls**, / jumps to the number box and Enter calls.
 - **Self-destructing messages:** if you get one, read it carefully. It won't be there later.
 - **Locked messages:** some are encrypted and take a skill roll to open.

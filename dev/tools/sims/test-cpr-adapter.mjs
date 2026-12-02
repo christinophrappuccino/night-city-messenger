@@ -61,6 +61,8 @@ const BANNED = [
   [/system\??\.price\b/g, 'an item price read — use marketPrice'],
   [/system\??\.class\b/g, 'an ICE class read — use iceClass'],
   [/\.find\??\.?\(\(?i\)?\s*=>\s*i\.type === 'role'\)/g, 'a role-item lookup — use firstRole / roleItems'],
+  // CPR has no actor.system.role: roles are items, and a character can hold several (the Identity drawer read it, 2026-12-02)
+  [/system\??\.(?:lifepath\??\.)?role\b/g, 'actor.system.role does not exist in CPR — use roleItems / roleName'],
 ];
 const hits = [];
 for (const [f, t] of src) {

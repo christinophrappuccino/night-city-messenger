@@ -1229,6 +1229,7 @@
 .ncm-app button.ncm-ct-mal__deploy::after { content: ""; position: absolute; top: 0; left: -60%; width: 45%; height: 100%; background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--ncm-danger) 40%, transparent), transparent); animation: ncm-ct-shimmer 3s ease-in-out infinite; }
 .ncm-app .ncm-ct-mal__done { margin-top: 11px; font-family: var(--ncm-font-mono); font-size: calc(10px * var(--ncm-text-scale, 1)); letter-spacing: 1px; color: var(--ncm-success); }
 .ncm-app .ncm-ct-mal__done.is-tripped { color: var(--ncm-warning); }
+.ncm-app .ncm-ct-mal__done.is-copy { color: var(--ncm-text-muted); }   /* a saved copy: spent, not run */
 .ncm-app .ncm-ct-mal__done i { margin-right: 5px; }
 
 /* ═══════════════════════════════════════════
@@ -1323,7 +1324,7 @@
 }
 .ncm-app button.ncm-ct-pl__kill:hover { background: color-mix(in srgb, var(--ncm-danger) 15%, transparent) !important; }
 .ncm-app .ncm-ct-pl__done { padding: 9px 12px; border-top: 1px solid color-mix(in srgb, var(--pl-c) 18%, transparent); font-family: var(--ncm-font-mono); font-size: calc(10px * var(--ncm-text-scale, 1)); letter-spacing: 1px; color: var(--ncm-success); }
-.ncm-app .ncm-ct-pl__done.is-killed, .ncm-app .ncm-ct-pl__done.is-expired { color: var(--ncm-text-muted); }
+.ncm-app .ncm-ct-pl__done.is-killed, .ncm-app .ncm-ct-pl__done.is-expired, .ncm-app .ncm-ct-pl__done.is-copy { color: var(--ncm-text-muted); }
 .ncm-app .ncm-ct-pl__done i { margin-right: 6px; }
 
 /* Scroll theming + entry stagger for the wave-3/4 regions. */

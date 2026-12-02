@@ -178,6 +178,16 @@ export class SettingsManager {
       default: '',
     });
 
+    // A shard attached to mail can be saved into the reader's inventory as their own copy (Discord, 2026-12-02).
+    game.settings.register(MODULE_ID, 'shardSaveToInventory', {
+      name: 'Players Can Save Mailed Shards',
+      hint: 'A shard attached to a message gets a Save button: it puts a copy in the character\'s inventory, once per character. Money and programs on the copy arrive spent; they stay usable on the original. Off: only you can do it.',
+      scope: 'world',
+      config: true,
+      type: Boolean,
+      default: true,
+    });
+
     game.settings.register(MODULE_ID, 'conversationsEnabled', {
       name: 'Conversations',
       hint: 'Group chats beside mail, in every Agent and in Admin → Messages. Switching this reloads the world for everyone. Nothing is deleted when it is off.',

@@ -588,6 +588,14 @@
                 <div class="ncm-viewer__attach-name" {{#if this.nameStyle}}style="{{this.nameStyle}}"{{/if}}>{{this.name}}</div>
                 <div class="ncm-viewer__attach-meta {{this.metaClass}}">{{this.meta}}</div>
               </div>
+              {{#if this.save}}
+                {{#if this.save.disabled}}
+                  <span class="ncm-viewer__attach-save is-done" data-tooltip="{{ncm-tip this.save.tip}}"><i class="{{this.save.icon}}"></i> {{this.save.label}}</span>
+                {{else}}
+                  <button type="button" class="ncm-viewer__attach-save" data-action="save-shard"
+                          data-tooltip="{{ncm-tip this.save.tip}}" aria-label="{{this.save.tip}}"><i class="{{this.save.icon}}"></i> {{this.save.label}}</button>
+                {{/if}}
+              {{/if}}
             </div>
           {{/each}}
         </div>

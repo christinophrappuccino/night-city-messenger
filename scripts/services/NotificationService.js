@@ -8,7 +8,7 @@
  */
 
 import { MODULE_ID, EVENTS, TEMPLATES } from '../utils/constants.js';
-import { log } from '../utils/helpers.js';
+import { log, htmlToPreview } from '../utils/helpers.js';
 import { shardTerm as T } from '../utils/shardTerm.js';
 import { renderTemplate } from '../utils/compat.js';
 
@@ -249,8 +249,10 @@ export class NotificationService {
         || data.from
         || 'Unknown');
 
-    const preview = data.preview
-      ? `"${data.preview.substring(0, 60)}..."`
+    // Older senders and other modules may still pass HTML, so clean it here too.
+    const plain = htmlToPreview(data.preview, 200);
+    const preview = plain
+      ? `"${plain.length > 60 ? `${plain.slice(0, 60).trimEnd()}...` : plain}"`
       : '';
 
     const priority = data.priority || 'normal';

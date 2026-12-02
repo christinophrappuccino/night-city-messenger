@@ -90,7 +90,27 @@ function makeDocClass(world, documentName) {
     get uuid() { return this.parent ? `${this.parent.uuid}.${documentName}.${this.id}` : `${documentName}.${this.id}`; }
     get isOwner() { const u = globalThis.game?.user; return !!u && (u.isGM || this.owners.includes(u.id) || (this.ownership[u.id] ?? this.ownership.default ?? 0) >= 3); }
     get hasPlayerOwner() { return this.owners.some((id) => !world.users.get(id)?.isGM); }
-    toObject() { return deepClone({ ...this, parent: undefined }); }
+    /** Foundry's level test: a GM passes; `owners` = OWNER; else ownership[user] / default. An embedded page with no
+     *  level of its own takes its journal's (Foundry's INHERIT). */
+    testUserPermission(user, level) {
+      if (!user) return false;
+      if (user.isGM) return true;
+      const L = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS || { NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 };
+      const need = typeof level === 'string' ? (L[level] ?? 0) : Number(level) || 0;
+      if (this.owners.includes(user.id)) return 3 >= need;
+      const own = this.ownership[user.id] ?? this.ownership.default;
+      if ((own == null || own < 0) && this.parent?.testUserPermission) return this.parent.testUserPermission(user, need);
+      return (own ?? 0) >= need;
+    }
+    /** Plain data, like Foundry's: no functions, no back-references, embedded documents as arrays of their data. */
+    toObject() {
+      const out = {};
+      for (const [k, v] of Object.entries(this)) {
+        if (k === 'parent' || k === '_world' || typeof v === 'function') continue;
+        out[k] = v instanceof MockCollection ? v.contents.map((d) => d.toObject()) : deepClone(v);
+      }
+      return out;
+    }
     getFlag(scope, key) { return getProperty(this.flags?.[scope], key); }
     setFlag(scope, key, value) { return this.update({ [`flags.${scope}.${key}`]: value }); }
     unsetFlag(scope, key) { const parts = `${scope}.${key}`.split('.'); return this.update({ [`flags.${parts.slice(0, -1).join('.')}.-=${parts.at(-1)}`]: null }); }

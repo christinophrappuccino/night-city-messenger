@@ -558,7 +558,8 @@ const ENRICHERS = {
       // files) and contentData can be written by relays — inline-clean it (SEC-14).
       scanReport: cleanHtml(cd.scanReport || '', { mode: 'inline' }),
       // Execute affordance: runnable until its charges are spent (each run takes one; none set = one use).
-      canRun: !cd.executed || (isActive === false && payloadCanRun(cd)),
+      canRun: !cd.copySpent && (!cd.executed || (isActive === false && payloadCanRun(cd))),
+      copySpent: !!cd.copySpent,   // a saved copy (rules/shardCopy.js): shown spent, never runs
       gated: !!cd.executeRequire,
       executeDV: Number(cd.executeDV) || 9,
       hasMacro: !!cd.effect?.macroId,
@@ -1321,7 +1322,7 @@ const ENRICHERS = {
     name: cd.name || 'UNKNOWN.exe',
     typeLabel: String(cd.payloadType || 'unknown').toUpperCase(),
     threatClass: cd.threat ? `t${Math.max(1, Math.min(4, cd.threat))}` : '',
-    canDeploy: !!cd.deployable && !cd.deployed,
+    canDeploy: !!cd.deployable && !cd.deployed && !cd.copySpent,
     deployed: !!cd.deployed,
     tripped: !!cd.tripped,
     deployedByName: cd.deployedBy ? (game.actors?.get(cd.deployedBy)?.name ?? 'Unknown') : '',

@@ -373,7 +373,7 @@
     <div class="ncm-viewer__tab-list ncm-scrollbar">
       {{#if shardItems.length}}
         {{#each shardItems}}
-          <div class="ncm-viewer__shard-item" data-action="open-shard" data-item-id="{{this.id}}" data-item-uuid="{{this.uuid}}"
+          <div class="ncm-viewer__shard-item" data-action="open-shard" data-item-id="{{this.id}}" data-item-uuid="{{this.uuid}}"{{#if this.messageId}} data-shard-message="{{this.messageId}}"{{/if}}
                data-shard-type="{{#if this.isReceived}}received{{else}}inventory{{/if}}"
                data-shard-encrypted="{{this.isEncrypted}}">
             <div class="ncm-viewer__shard-icon {{#if this.isReceived}}ncm-viewer__shard-icon--received{{/if}}">
@@ -396,6 +396,14 @@
             </span>
             {{#if this.isEncrypted}}
               <span class="ncm-viewer__shard-badge ncm-viewer__shard-badge--ice"><i class="fas fa-lock"></i> ICE</span>
+            {{/if}}
+            {{#if this.save}}
+              {{#if this.save.disabled}}
+                <span class="ncm-viewer__attach-save is-done" data-tooltip="{{ncm-tip this.save.tip}}"><i class="{{this.save.icon}}"></i> {{this.save.label}}</span>
+              {{else}}
+                <button type="button" class="ncm-viewer__attach-save" data-action="save-shard"
+                        data-tooltip="{{ncm-tip this.save.tip}}" aria-label="{{this.save.tip}}"><i class="{{this.save.icon}}"></i> {{this.save.label}}</button>
+              {{/if}}
             {{/if}}
           </div>
         {{/each}}

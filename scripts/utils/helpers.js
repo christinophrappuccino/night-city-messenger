@@ -1237,3 +1237,21 @@ export function terminalReachRule(network = {}) {
     ? { ...network, accessMode: 'whitelist' }
     : network;
 }
+
+/**
+ * One line of plain text from a message's HTML body, for toasts and previews:
+ * block ends become spaces, tags (and a tag cut off at the end) go, entities
+ * decode. The result is plain text; escape it when it goes back into HTML.
+ * @param {string} html
+ * @param {number} [max=100] — characters kept
+ * @returns {string}
+ */
+export function htmlToPreview(html, max = 100) {
+  let s = String(html ?? '')
+    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/blockquote)\b[^>]*>/gi, ' ')
+    .replace(/<[^>]*>?/g, '');
+  if (typeof DOMParser !== 'undefined') s = new DOMParser().parseFromString(s, 'text/html').body?.textContent ?? s;
+  else s = s.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  s = s.replace(/\s+/g, ' ').trim();
+  return s.length > max ? s.slice(0, max) : s;
+}

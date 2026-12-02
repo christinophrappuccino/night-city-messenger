@@ -10,7 +10,7 @@
 import { ncmNotify, escapeHtml } from '../utils/notify.js';
 import { MODULE_ID, EVENTS, SOCKET_OPS } from '../utils/constants.js';
 import { DataValidator } from '../data/DataValidator.js';
-import { log, isPrimaryGM, ANON_MASKED_EMAIL, ANON_DEFAULT_ALIAS, resolveDisplayName, resolveDisplayPortrait, directoryEntryFor, chatCardTime, userOwnsActor, getSetting } from '../utils/helpers.js';
+import { log, htmlToPreview, isPrimaryGM, ANON_MASKED_EMAIL, ANON_DEFAULT_ALIAS, resolveDisplayName, resolveDisplayPortrait, directoryEntryFor, chatCardTime, userOwnsActor, getSetting } from '../utils/helpers.js';
 import { awaitGmResult, settleGmRequest } from '../utils/gmRequest.js';
 import { adjustWealth } from '../utils/wealth.js';
 import { makeMember, dedupeMembers, othersFor, selfKeys, normalizeEmail } from '../utils/participants.js';
@@ -736,7 +736,7 @@ export class MessageService {
           fromName: recipientData.fromName,
           subject: data.subject,
           priority: data.priority || 'normal',
-          preview: data.body?.substring(0, 100) || '',
+          preview: htmlToPreview(data.body, 100),
           anonymous: recipientData.anonymous || null,
         });
       }

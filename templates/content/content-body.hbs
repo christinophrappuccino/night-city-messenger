@@ -240,6 +240,10 @@
         {{#if killed}}<i class="fas fa-stop"></i> TERMINATED{{else if expired}}<i class="fas fa-hourglass-end"></i> EFFECT ENDED{{else}}<i class="fas fa-circle-check"></i> EXECUTED{{/if}}
         {{#if executedByName}} · by {{executedByName}}{{/if}}{{#if executedAtLabel}} · {{executedAtLabel}}{{/if}}
       </div>
+    {{else if copySpent}}
+      <div class="ncm-ct-pl__done is-copy" data-tooltip="A saved copy: its programs are spent. Run the one on the original.">
+        <i class="fas fa-clone"></i> SPENT COPY
+      </div>
     {{else if ../interactive}}
       <div class="ncm-ct-pl__foot">
         <button type="button" class="ncm-ct-pl__run" data-action="executePayload" data-entry-id="{{../id}}"
@@ -1047,6 +1051,10 @@
     {{else if contentData.deployed}}
       <div class="ncm-ct-mal__done{{#if contentData.tripped}} is-tripped{{/if}}">
         {{#if contentData.tripped}}<i class="fas fa-triangle-exclamation"></i> EXECUTION LOGGED — TRACE EVENT{{else}}<i class="fas fa-circle-check"></i> DEPLOYED{{#if contentData.deployedByName}} by {{contentData.deployedByName}}{{/if}}{{/if}}
+      </div>
+    {{else if contentData.copySpent}}
+      <div class="ncm-ct-mal__done is-copy" data-tooltip="A saved copy: its programs are spent. Run the one on the original.">
+        <i class="fas fa-clone"></i> SPENT COPY
       </div>
     {{/if}}
   </div>

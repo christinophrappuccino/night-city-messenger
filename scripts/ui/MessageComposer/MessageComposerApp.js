@@ -1907,6 +1907,12 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
 
     if (!this._draftId) this._draftId = newDraftId();
     record.id = this._draftId;
+    // Nothing changed since the last save and the draft is still stored: write nothing. Each save is an actor
+    // update sent to every client (an open character sheet re-renders), and this runs every 30 s.
+    const sig = JSON.stringify(record);
+    const { map } = readDrafts(actor, MODULE_ID);
+    if (sig === this._lastDraftSig && map[record.id]) return true;
+    this._lastDraftSig = sig;
     const now = new Date();
     record.savedAt = now.toISOString();
     this.autoSaveTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1920,7 +1926,6 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
     }
 
     // One key merged in; the oldest past the cap go out as deletion keys.
-    const { map } = readDrafts(actor, MODULE_ID);
     map[record.id] = record;
     const { dropped } = pruneDrafts(map);
     const patch = { [record.id]: record };
