@@ -5,6 +5,8 @@ patch = fixes, minor = new features, major = breaking changes.
 
 ## [Unreleased]
 
+## [2.5.2] — 2026-12-02
+
 ### Fixed
 - **Typing in a System Log line's message, or a Payload output line, started a new line** at every key, so nothing could be typed there. Only Enter starts the next line now.
 
