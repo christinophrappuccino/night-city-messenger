@@ -583,13 +583,24 @@ export class MessageService {
   }
 
   /** The author's own copy of an outgoing message (`<id>-sent`, status.sent). */
-  async _createSentCopy(data) {
-    let senderInboxId = data.fromActorId || data.fromContactId;
+  /**
+   * The inbox a message's sent copy lands in: the sender's actor, else its contact (or the contact's shared group
+   * inbox). The inbox's Scheduled list asks the same question, so a contact-only NPC sees its own scheduled mail.
+   * @param {{fromActorId?: string|null, fromContactId?: string|null}} data
+   * @returns {string|null}
+   */
+  senderInboxIdOf(data = {}) {
+    let senderInboxId = data.fromActorId || data.fromContactId || null;
     if (!data.fromActorId && data.fromContactId) {
       const mcs = game.nightcity?.masterContactService;
       const key = groupKeyOf(mcs?.getAll?.() || [], mcs?.getContact?.(data.fromContactId));
       if (key) senderInboxId = key.slice(2);
     }
+    return senderInboxId;
+  }
+
+  async _createSentCopy(data) {
+    const senderInboxId = this.senderInboxIdOf(data);
     if (!senderInboxId) return null;
     let sentCopy = {
       ...data,

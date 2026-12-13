@@ -5,6 +5,13 @@ patch = fixes, minor = new features, major = breaking changes.
 
 ## [Unreleased]
 
+## [2.5.3] — 2026-12-12
+
+### Fixed
+- **A message scheduled from the composer ran on the real-world clock.** The time was picked on the game clock but counted down in real time, so on a calendar set to 2045 it showed about 163,000 hours and kept counting while the calendar was paused. It runs on the game clock now. Messages scheduled before this update keep the real clock: cancel and schedule them again.
+- **An NPC with no character sheet didn't list its scheduled messages** in its inbox. They show under Scheduled now (they were always in Admin → Messages → Outbox).
+- **The Schedule Message macro opened on today's date** and read the time as your computer's local time. It opens one hour after the game time and reads it the way NCM stores times. Reinstall the macros (Admin → Tools → Import / Reinstall Macros) to get the new one.
+
 ## [2.5.2] — 2026-12-02
 
 ### Fixed

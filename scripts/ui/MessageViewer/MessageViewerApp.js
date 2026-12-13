@@ -747,8 +747,11 @@ export class MessageViewerApp extends BaseApplication {
 
     // ── Feature 6: Scheduled messages ──
     const scheduledRaw = game.nightcity?.schedulingService?.getPending?.() || [];
+    // Listed in the inbox its sent copy will land in: a contact-only NPC's inbox is keyed by the contact, and it
+    // only ever matched fromActorId (Discord 2026-12-12: "doesn't list the scheduled message in the NPC's menu").
+    const msgSvc = game.nightcity?.messageService;
     const scheduledMessages = scheduledRaw
-      .filter(e => e.messageData?.fromActorId === this.actorId)
+      .filter(e => (msgSvc?.senderInboxIdOf?.(e.messageData || {}) ?? e.messageData?.fromActorId) === this.actorId)
       .map(e => ({
         scheduleId: e.scheduleId,
         toName: scheduledRecipientLabel(e.messageData),
