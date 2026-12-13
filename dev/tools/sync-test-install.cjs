@@ -38,8 +38,30 @@ const SKIP = /(^|[\\/])(LOCK|LOG|LOG\.old)$/;   // LevelDB lock/log files are ne
 // file is left as it is and reported; files the release no longer ships are removed when they can be.
 let files = 0, bytes = 0; const locked = [], shipped = new Set();
 const busy = (e) => e && (e.code === 'EBUSY' || e.code === 'EPERM' || e.code === 'EACCES');
+
+// A macro pack is a LevelDB DATABASE (a CURRENT file naming a MANIFEST, which names the tables), so it is replaced as a
+// whole, never copied over: copying over left the old MANIFEST / .ldb tables beside the new ones and Foundry kept
+// serving the OLD macros (2026-12-12, the Schedule Message fix looked broken in the v13 install). The old folder is
+// renamed aside first; on Windows a running world holds its files open, the rename fails, and the whole old pack is
+// left as it is (consistent, just stale) and reported, instead of half-copied into a live database.
+const PACKS = SHIP.filter((rel) => fs.existsSync(path.join(ROOT, rel, 'CURRENT')));
+const heldPacks = [];
+if (!dry) {
+  const packsDir = path.join(TARGET, 'packs');
+  // leftovers of an earlier run whose delete failed
+  if (fs.existsSync(packsDir)) for (const f of fs.readdirSync(packsDir)) if (/\.old-\d+$/.test(f)) { try { fs.rmSync(path.join(packsDir, f), { recursive: true, force: true }); } catch { /* next run */ } }
+  for (const rel of PACKS) {
+    const to = path.join(TARGET, rel);
+    if (!fs.existsSync(to)) continue;
+    const aside = `${to}.old-${Date.now()}`;
+    try { fs.renameSync(to, aside); } catch (e) { if (busy(e)) { heldPacks.push(rel); continue; } throw e; }
+    try { fs.rmSync(aside, { recursive: true, force: true }); } catch { /* removed next run */ }
+  }
+}
+
 const copy = (rel) => {
   const from = path.join(ROOT, rel), to = path.join(TARGET, rel);
+  if (heldPacks.includes(rel)) return;
   if (!fs.existsSync(from)) { console.warn(`  (missing in the checkout: ${rel})`); return; }
   const st = fs.statSync(from);
   if (st.isDirectory()) { for (const f of fs.readdirSync(from)) copy(path.join(rel, f)); return; }
@@ -60,6 +82,8 @@ if (!dry && fs.existsSync(TARGET)) {
   sweep(TARGET);
 }
 console.log(`sync-test-install: ${dry ? 'would copy' : 'copied'} ${files} files (${(bytes / 1048576).toFixed(1)} MB) → ${TARGET}${removed ? `; removed ${removed} stale` : ''}`);
+if (!dry && PACKS.length) console.log(`sync-test-install: macro packs ${heldPacks.length ? `replaced ${PACKS.length - heldPacks.length} of ${PACKS.length}` : 'replaced'}`);
+if (heldPacks.length) console.log(`sync-test-install: ${heldPacks.join(', ')} in use by the running world — left as they were, so their macros may be out of date. Stop the server and run this again to update them.`);
 if (locked.length) console.log(`sync-test-install: ${locked.length} file(s) in use by the running world were left as they are (${locked.slice(0, 3).join(', ')}${locked.length > 3 ? ', …' : ''}). Close the world to update them.`);
 
 // --any-system: in THE COPY only, drop module.json's systems relationship so NCM can load in a world of another system
