@@ -189,17 +189,22 @@ const GM = [
     label: 'SCHD',
     command:
       GUARD +
+      // Opens on the GAME clock and reads the field back as UTC, the way NCM stores times (a bare datetime-local field
+      // opened on the real date and was read as local time: Discord 2026-12-12).
+      'const _ts = game.nightcity.timeService;\n' +
+      'const _now = (_ts && _ts.getCurrentTime && _ts.getCurrentTime()) || new Date().toISOString();\n' +
+      'const _at = new Date(new Date(_now).getTime() + 3600000).toISOString().slice(0, 16);\n' +
       'new Dialog({ title: "Schedule Message",\n' +
       '  content: "<div style=\\"display:grid;gap:6px\\">"\n' +
       '    + "<label>From (actor name or id)<input name=\\"from\\" type=\\"text\\"/></label>"\n' +
       '    + "<label>To (actor name or id)<input name=\\"to\\" type=\\"text\\"/></label>"\n' +
       '    + "<label>Subject<input name=\\"subject\\" type=\\"text\\"/></label>"\n' +
       '    + "<label>Body<textarea name=\\"body\\" rows=\\"4\\"></textarea></label>"\n' +
-      '    + "<label>Deliver at<input name=\\"when\\" type=\\"datetime-local\\"/></label></div>",\n' +
+      '    + "<label>Deliver at (game time)<input name=\\"when\\" type=\\"datetime-local\\" value=\\"" + _at + "\\"/></label></div>",\n' +
       '  buttons: { sched: { label: "Schedule", callback: async h => {\n' +
       '    const r = (h[0] || h); const g = s => r.querySelector("[name=\\"" + s + "\\"]").value.trim();\n' +
       '    const w = g("when"); if (!w) return ui.notifications.warn("Pick a delivery time.");\n' +
-      '    const res = await M.scheduleMessage({ fromActorId: g("from"), toActorId: g("to"), subject: g("subject"), body: g("body") }, new Date(w).toISOString());\n' +
+      '    const res = await M.scheduleMessage({ fromActorId: g("from"), toActorId: g("to"), subject: g("subject"), body: g("body") }, new Date(w + (w.length === 16 ? ":00Z" : "Z")).toISOString(), { useGameTime: true });\n' +
       '    ui.notifications[res && res.success ? "info" : "error"](res && res.success ? "Message scheduled." : ((res && res.error) || "Schedule failed."));\n' +
       '  } }, cancel: { label: "Cancel" } }, default: "sched" }).render(true);\n',
   },

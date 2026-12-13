@@ -182,8 +182,6 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
   scheduleEnabled = false;
   /** @type {string} */
   scheduledTime = '';
-  /** @type {boolean} */
-  scheduleGameTime = false;
 
   // GM per-message overrides (header pills). Players never set these — their
   // network pill is a real connection switch, their date chip is display-only.
@@ -1104,7 +1102,6 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
           this.sendTimestamp = '';
           this.scheduleEnabled = true;
           this.scheduledTime = iso;
-          this.scheduleGameTime = true;
           ncmNotify.info('NCM | That date is in the future — the message will be scheduled for it.');
         } else {
           this.sendTimestamp = new Date(ms).toISOString();
@@ -1336,7 +1333,6 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
     if (s.scheduledTime) {
       this.scheduleEnabled = true;
       this.scheduledTime = s.scheduledTime;
-      this.scheduleGameTime = s.scheduleGameTime;
     }
   }
 
@@ -1964,7 +1960,6 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
       selfDestructMode: this.selfDestructMode,
       scheduleEnabled: this.scheduleEnabled,
       scheduledTime: this.scheduledTime,
-      scheduleGameTime: this.scheduleGameTime,
       anonymousEnabled: this.anonymousEnabled,
       anonStyle: this.anonStyle,
       anonAlias: this.anonAlias,
@@ -2038,7 +2033,6 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
     this.selfDestructMode = draft.selfDestructMode || 'after_read';
     this.scheduleEnabled = !!draft.scheduleEnabled;
     this.scheduledTime = draft.scheduledTime || '';
-    this.scheduleGameTime = !!draft.scheduleGameTime;
     if (game.user.isGM) {
       this.anonymousEnabled = !!draft.anonymousEnabled;
       if (draft.anonStyle) this.anonStyle = draft.anonStyle;
@@ -2434,10 +2428,13 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
       if (this.scheduleEnabled && this.scheduledTime) {
         let deliveryTime = this.scheduledTime;
 
+        // Always the game clock: the time box is filled and picked on the game clock (timeService), so a real-clock
+        // entry compared a 2045 date with today and counted down ~163,000 hours (Discord 2026-12-12). The composer's
+        // game/real switch went in March 2026 and left this false on every path but the date chip.
         result = await this.schedulingService?.scheduleMessage(
           messageData,
           deliveryTime,
-          { useGameTime: this.scheduleGameTime, eddiesHeld: this.fromActorId ? this.eddiesAmount * Math.max(1, sendList.length) : 0 }
+          { useGameTime: true, eddiesHeld: this.fromActorId ? this.eddiesAmount * Math.max(1, sendList.length) : 0 }
         );
 
         if (result?.success) {
