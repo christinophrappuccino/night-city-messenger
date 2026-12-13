@@ -43,6 +43,19 @@ globalThis.game = { system: { documentTypes: { Item: ['gear'] } } };
 ok(C.itemTypes().join() === 'gear', 'itemTypes falls back to the system\'s list');
 globalThis.game = {};
 ok(C.itemTypes().length === 0 && C.blackIceActors().length === 0, 'no game → empty lists');
+// Sourcebook: CPR 0.92 (v12) single `source`, CPR 0.93 (v13) list `sources`
+const old = { system: { source: { book: 'Core', page: 12 } } };
+const neu = { system: { sources: [{ book: 'Black Chrome', page: 40 }, { book: 'Core', page: 3 }], source: { book: 'stale', page: 1 } } };
+ok(C.itemSource(old).book === 'Core' && C.itemSource(old).page === 12, 'itemSource: v12 single field');
+ok(C.itemSource(neu).book === 'Black Chrome' && C.itemSource(neu).page === 40, 'itemSource: v13 list wins over the deprecated field');
+ok(C.itemSource({ system: { sources: [] } }).book === '' && C.itemSource({}).page === 0 && C.itemSource(null).book === '', 'itemSource: none → empty, no throw');
+const u1 = C.itemSourceUpdate(old, { book: 'Interface 1', page: '7' });
+ok(u1['system.source.book'] === 'Interface 1' && u1['system.source.page'] === 7 && !('system.sources' in u1), 'itemSourceUpdate: v12 writes the single field');
+const u2 = C.itemSourceUpdate(neu, { book: 'Danger Gal', page: 9 });
+ok(Object.keys(u2).join() === 'system.sources' && u2['system.sources'].length === 2 && u2['system.sources'][0].book === 'Danger Gal' && u2['system.sources'][1].book === 'Core', 'itemSourceUpdate: v13 replaces the first entry, keeps the rest, never writes the deprecated field');
+ok(C.itemSourceUpdate({ system: { sources: [] } }, { book: '', page: '' })['system.sources'].length === 0, 'itemSourceUpdate: blank on an empty list stays empty (no blank row)');
+ok(C.itemSourceUpdate({ system: { sources: [] } }, { book: 'Core', page: -4 })['system.sources'][0].page === 0, 'itemSourceUpdate: a negative page clamps to 0 (CPR min 0)');
+
 ok(C.NON_PERSON_ACTOR_TYPES.has('demon') && C.NON_CARRIER_ITEM_TYPES.has('role') && C.CPR_SYSTEM_ID === 'cyberpunk-red-core', 'the type lists and the system id');
 
 // ═══ 2. nobody else reads the moved shapes ═══
@@ -60,6 +73,8 @@ const BANNED = [
   [/stats\??\.atk\b/g, 'an ICE ATK read — use iceAttack / iceAttackOrNull'],
   [/system\??\.price\b/g, 'an item price read — use marketPrice'],
   [/system\??\.class\b/g, 'an ICE class read — use iceClass'],
+  // CPR 0.93 (Foundry v13) turned the single source into a list (2026-12-10)
+  [/system\??\.sources?\b|'system\.sources?\./g, 'an item sourcebook read/write — use itemSource / itemSourceUpdate'],
   [/\.find\??\.?\(\(?i\)?\s*=>\s*i\.type === 'role'\)/g, 'a role-item lookup — use firstRole / roleItems'],
   // CPR has no actor.system.role: roles are items, and a character can hold several (the Identity drawer read it, 2026-12-02)
   [/system\??\.(?:lifepath\??\.)?role\b/g, 'actor.system.role does not exist in CPR — use roleItems / roleName'],

@@ -14,6 +14,8 @@
  * frame's `minimized` class, so a title-bar double-click keeps it honest too.
  */
 
+import { htmlOf } from './compat.js';
+
 const BTN = 'ncm-minbtn';
 const DIALOG_CLASSES = ['ncm-themed-dialog', 'ncm-pkr-dialog', 'ncm-rmgr-dialog', 'ncm-time-config-dialog', 'ncm-ap-dialog'];
 
@@ -80,7 +82,7 @@ export function registerMinimizeControls() {
   });
   Hooks.on('renderDialog', (app, html) => {
     try {
-      const frame = (html?.[0] ?? html)?.closest?.('.app') ?? app?.element?.[0];
+      const frame = (html?.[0] ?? html)?.closest?.('.app') ?? htmlOf(app?.element);
       if (!frame) return;
       if (!wantsMinimize({ classes: [...frame.classList], minimizable: app.options?.minimizable, v1: true })) return;
       attach(frame, { tag: 'a', v1: true, closeSel: '.header-button.close', isMin: () => !!app._minimized,

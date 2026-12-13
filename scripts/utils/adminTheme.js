@@ -38,6 +38,7 @@ import { ncmNotify } from './notify.js';
 import { MODULE_ID } from './constants.js';
 import { log, getSetting } from './helpers.js';
 import { NcmDialogClass } from './ncmDialog.js';
+import { htmlOf } from './compat.js';
 
 /** Class the Dialog wrappers add so the render hook can find admin dialogs. */
 export const ADMIN_DIALOG_CLASS = 'ncm-admin-dialog';
@@ -321,7 +322,7 @@ export function applyPlayerZoom(contentEl, pct) {
  * @param {Dialog} app
  */
 export function scalePlayerDialog(app) {
-  const el = app?.element?.[0] ?? app?.element;
+  const el = htmlOf(app?.element);
   if (!(el instanceof HTMLElement)) return;
   const pct = getPlayerTextScale();
   applyPlayerZoom(el.querySelector('.window-content'), pct);
@@ -340,7 +341,7 @@ export function scalePlayerDialog(app) {
  * @param {Dialog} app
  */
 export function themeAdminDialog(app) {
-  const el = app?.element?.[0] ?? app?.element;
+  const el = htmlOf(app?.element);
   if (!(el instanceof HTMLElement)) return;
   const prefs = getAdminThemePrefs();
   stampAdminTheme(el, prefs);

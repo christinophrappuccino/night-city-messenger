@@ -73,5 +73,43 @@ let threw = false;
 try { svc._getSimpleCalendarTime(); } catch { threw = true; }
 ok(!threw, 'an SC API error is caught and falls back to real time');
 
+// ═══ Foundry v13: Simple Calendar stops at v12; compatible modules take its place (2026-12-10) ═══
+const { activeScCalendar, SC_COMPATIBLE_CALENDARS } = await import(pathToFileURL(`${ROOT}/scripts/services/TimeService.js`).href);
+const withModules = (ids) => { globalThis.game.modules = { get: (id) => (ids.includes(id) ? { active: true } : undefined) }; };
+const realNowish = (s) => Math.abs(new Date(s).getTime() - Date.now()) < 60_000;
+
+withModules(['foundryvtt-simple-calendar-reborn']);
+ok(activeScCalendar()?.label === 'Simple Calendar Reborn', 'Simple Calendar Reborn is recognised');
+withModules(['seasons-and-stars', 'foundryvtt-simple-calendar-compat']);
+ok(activeScCalendar()?.id === 'foundryvtt-simple-calendar-compat', 'Seasons & Stars through its Simple Calendar bridge is recognised');
+withModules(['seasons-and-stars']);
+ok(activeScCalendar() === null, 'Seasons & Stars WITHOUT the bridge is not (it has no Simple Calendar API)');
+withModules([]);
+ok(activeScCalendar() === null, 'no calendar module → null');
+ok(SC_COMPATIBLE_CALENDARS[0].id === 'foundryvtt-simple-calendar', 'the original Simple Calendar stays first');
+
+// initialize(): the module decides, and auto mode resolves to the calendar
+withModules(['foundryvtt-simple-calendar-compat']);
+globalThis.game.settings = { get: () => 'auto' };
+const live = new TimeService();
+live.initialize();
+ok(live._hasSimpleCalendar && live._autoResolved === 'simple-calendar' && live.getProviderInfo().calendarLabel.startsWith('Seasons & Stars'),
+  'initialize(): the bridge counts as a calendar; auto mode picks it; the label names it');
+
+// The bridge sets the global at PARSE time with stubs and no currentDateTime; the real API arrives later.
+globalThis.SimpleCalendar = { api: { getCurrentDate: () => ({ year: 2024, month: 0, day: 0 }) } };
+ok(realNowish(live.getCurrentTime()), 'bridge not ready yet (no currentDateTime) → real time, not the stub\'s 2024');
+globalThis.SimpleCalendar = { api: { currentDateTime: () => null } };
+ok(realNowish(live.getCurrentTime()), 'currentDateTime() returning null → real time, no throw');
+// The bridge's real reading: S&S 1-based month/day converted to 0-based, `seconds` AND `second`
+globalThis.SimpleCalendar = { api: { currentDateTime: () => ({ year: 2045, month: 2, day: 17, hour: 22, minute: 4, seconds: 9, second: 9 }) } };
+ok(live.getCurrentTime() === '2045-03-18T22:04:09.000Z', 'the bridge\'s reading (S&S 18 March 2045) maps to 2045-03-18, not a day off');
+
+// Nothing active: the global alone (another module left it behind) does not switch NCM to it
+withModules([]);
+const bare = new TimeService();
+bare.initialize();
+ok(!bare._hasSimpleCalendar && bare._autoResolved !== 'simple-calendar', 'a SimpleCalendar global with no compatible module active is ignored');
+
 console.log(`\ntest-simple-calendar-date: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

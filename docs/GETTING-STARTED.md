@@ -44,7 +44,7 @@ Most tables add features in this order: **messages → contacts → networks →
 
 ## Part 1 — GM setup
 
-**You need:** Foundry VTT v12 and the Cyberpunk RED Core system. NCM uses the real CPR rules for skill checks, money, roles, and Black ICE.
+**You need:** Foundry VTT v12 or v13 and the Cyberpunk RED Core system (0.92 on v12, 0.93 or later on v13). NCM uses the real CPR rules for skill checks, money, roles, and Black ICE.
 
 ### 1. Find the buttons
 
@@ -120,7 +120,7 @@ Admin Panel → **Tools**:
 
 ### 6. Pick a clock
 
-Tools → **Time Settings** (or **Time Source** in Module Settings) controls what clock the module uses for timestamps and countdowns: real time, world time (works with Simple Calendar), manual (you move it forward yourself), or a fake in-game date. Real time is fine to start. You can change it later. The Overview's quick buttons move a manual clock on by an hour or a day.
+Tools → **Time Settings** (or **Time Source** in Module Settings) controls what clock the module uses for timestamps and countdowns: real time, world time, a calendar module (Simple Calendar on v12; Simple Calendar Reborn, or Seasons & Stars with its Simple Calendar bridge, on v13), manual (you move it forward yourself), or a fake in-game date. Real time is fine to start. You can change it later. The Overview's quick buttons move a manual clock on by an hour or a day.
 
 ### 7. Bring in the players
 

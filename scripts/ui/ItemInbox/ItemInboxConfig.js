@@ -18,7 +18,7 @@ import { CyberTimePicker } from '../components/CyberTimePicker.js';
 import { adminDialog, adminConfirm } from '../../utils/adminTheme.js';
 import { showNamePicker, documentEntries, isCarrier } from '../../utils/namePicker.js';
 import { newFilePicker } from '../../utils/compat.js';
-import { iceAttack, iceClass, isBlackIceActor, marketPrice, PRICE_PATH } from '../../utils/cpr.js';
+import { iceAttack, iceClass, isBlackIceActor, itemSource, itemSourceUpdate, marketPrice, PRICE_PATH } from '../../utils/cpr.js';
 
 const BOOT_ICON_OPTIONS = [
   { value: 'fas fa-shield-halved', label: 'Shield' },
@@ -1305,8 +1305,8 @@ export class ItemInboxConfig extends BaseApplication {
       itemIsElectronic: this.item?.system?.isElectronic ?? false,
       itemConcealable: this.item?.system?.concealable?.concealable ?? false,
       itemDescription: this.item?.system?.description?.value || '',
-      itemSourceBook: this.item?.system?.source?.book || '',
-      itemSourcePage: this.item?.system?.source?.page || 0,
+      itemSourceBook: itemSource(this.item).book,
+      itemSourcePage: itemSource(this.item).page,
     };
   }
 
@@ -1489,8 +1489,7 @@ export class ItemInboxConfig extends BaseApplication {
           'system.isElectronic': checked('itemIsElectronic'),
           'system.concealable.concealable': checked('itemConcealable'),
           'system.description.value': val('itemDescription'),
-          'system.source.book': val('itemSourceBook'),
-          'system.source.page': parseInt(val('itemSourcePage')) || 0,
+          ...itemSourceUpdate(this.item, { book: val('itemSourceBook'), page: val('itemSourcePage') }),
         });
       } catch (err) {
         console.warn(`${MODULE_ID} | Failed to update item system properties:`, err);

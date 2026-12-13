@@ -26,12 +26,32 @@ export const TIME_PROVIDER_MODES = ['auto', 'simple-calendar', 'world-time', 're
 /** @type {Object<string,string>} Human-readable labels */
 export const TIME_PROVIDER_LABELS = {
   'auto':            'Auto-Detect',
-  'simple-calendar': 'SimpleCalendar',
+  'simple-calendar': 'Calendar module',
   'world-time':      'Foundry World Time',
   'real-time':       'Real-World Time',
   'manual':          'Manual (GM Set)',
   'disguised':       'Disguised Time',
 };
+
+/**
+ * Calendar modules that speak Simple Calendar's API (`SimpleCalendar.api.currentDateTime()`, month and day as
+ * ZERO-BASED indices). The original Simple Calendar stops at Foundry v12; on v13 a world uses one of the others.
+ * First active one wins. A new one goes here only after its `currentDateTime()` is checked for the same shape.
+ * @type {ReadonlyArray<{id: string, label: string}>}
+ */
+export const SC_COMPATIBLE_CALENDARS = Object.freeze([
+  Object.freeze({ id: 'foundryvtt-simple-calendar', label: 'Simple Calendar' }),
+  // A fork of Simple Calendar kept up for Foundry v13+ (same API, same global).
+  Object.freeze({ id: 'foundryvtt-simple-calendar-reborn', label: 'Simple Calendar Reborn' }),
+  // rayners' bridge: Seasons & Stars underneath, Simple Calendar's API on top (converts S&S's 1-based month/day to
+  // 0-based; sets the global at parse time but the real currentDateTime only once Seasons & Stars is ready).
+  Object.freeze({ id: 'foundryvtt-simple-calendar-compat', label: 'Seasons & Stars (Simple Calendar bridge)' }),
+]);
+
+/** The first active Simple-Calendar-compatible module, or null. */
+export function activeScCalendar() {
+  return SC_COMPATIBLE_CALENDARS.find((c) => globalThis.game?.modules?.get?.(c.id)?.active === true) || null;
+}
 
 export class TimeService {
 
@@ -45,8 +65,11 @@ export class TimeService {
   /** @type {string|null} Resolved provider for 'auto' mode */
   _autoResolved = null;
 
-  /** @type {boolean} SimpleCalendar detected */
+  /** @type {boolean} A Simple-Calendar-compatible calendar module is active */
   _hasSimpleCalendar = false;
+
+  /** @type {{id: string, label: string}|null} Which one (SC_COMPATIBLE_CALENDARS) */
+  _calendarModule = null;
 
   /** @type {boolean} SmallTime detected */
   _hasSmallTime = false;
@@ -60,8 +83,10 @@ export class TimeService {
    */
   initialize() {
     // Detect available modules
-    this._hasSimpleCalendar = typeof SimpleCalendar !== 'undefined'
-      && game.modules.get('foundryvtt-simple-calendar')?.active === true;
+    // The MODULE decides, not the global: the Seasons & Stars bridge sets `SimpleCalendar` at parse time with stub
+    // methods and installs the real API later, so the API is read at call time (_scApi), never cached here.
+    this._calendarModule = activeScCalendar();
+    this._hasSimpleCalendar = !!this._calendarModule;
 
     this._hasSmallTime = game.modules.get('smalltime')?.active === true;
 
@@ -76,7 +101,7 @@ export class TimeService {
     const effective = this._mode === 'auto' ? `auto → ${this._autoResolved}` : this._mode;
     log.info(`TimeService initialized: mode=${effective}`);
 
-    if (this._hasSimpleCalendar) log.info('TimeService: SimpleCalendar detected');
+    if (this._hasSimpleCalendar) log.info(`TimeService: calendar detected — ${this._calendarModule.label}`);
     if (this._hasSmallTime) log.info('TimeService: SmallTime detected');
   }
 
@@ -133,10 +158,14 @@ export class TimeService {
    * @private
    */
   _getSimpleCalendarTime() {
-    if (!this._hasSimpleCalendar) return new Date().toISOString();
+    const api = this._scApi();
+    // Not active, or the bridge's real API isn't installed yet (Seasons & Stars still loading): real time, as before.
+    // (Not worldTime: a calendar module counts it from ITS epoch, so read as Unix seconds it lands near 1970.)
+    if (!api) return new Date().toISOString();
 
     try {
-      const dt = SimpleCalendar.api.currentDateTime();
+      const dt = api.currentDateTime();
+      if (!dt || !Number.isFinite(Number(dt.year))) return new Date().toISOString();
       // SC's `month` AND `day` are zero-based INDICES (its bundle returns
       // `getMonthAndDayIndex()`). Date.UTC's month is zero-based too, but its
       // day-of-month is 1-based — passing the index straight through landed on
@@ -147,6 +176,17 @@ export class TimeService {
       log.warn('TimeService: SimpleCalendar read failed, falling back to real time', err);
       return new Date().toISOString();
     }
+  }
+
+  /**
+   * The Simple Calendar API when a compatible module is active AND its `currentDateTime` exists right now, else null.
+   * @returns {object|null}
+   * @private
+   */
+  _scApi() {
+    if (!this._hasSimpleCalendar) return null;
+    const api = globalThis.SimpleCalendar?.api;
+    return typeof api?.currentDateTime === 'function' ? api : null;
   }
 
   /**
@@ -256,6 +296,7 @@ export class TimeService {
       label: TIME_PROVIDER_LABELS[mode] || mode,
       effectiveLabel: TIME_PROVIDER_LABELS[effective] || effective,
       hasSimpleCalendar: this._hasSimpleCalendar,
+      calendarLabel: this._calendarModule?.label || '',
       hasSmallTime: this._hasSmallTime,
       isAuto: mode === 'auto',
       isManual: mode === 'manual',

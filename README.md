@@ -1,10 +1,10 @@
 # Night City Messenger (NCM)
 
-In-character messaging, data heists, and hackable machines for **Cyberpunk RED** on **Foundry VTT v12**.
+In-character messaging, data heists, and hackable machines for **Cyberpunk RED** on **Foundry VTT v12 and v13**.
 
 Every PC gets a diegetic **Agent** — a themed in-fiction phone/inbox — and the world gets things to point it at: NET addresses on scene-based networks, encrypted data shards to crack, terminals to log into, files to steal, and programs to leave behind. The GM runs it all from a single admin panel.
 
-> **Module ID:** `night-city-messenger` · **System:** [Cyberpunk RED Core](https://foundryvtt.com/packages/cyberpunk-red-core) · **Foundry:** v12
+> **Module ID:** `night-city-messenger` · **System:** [Cyberpunk RED Core](https://foundryvtt.com/packages/cyberpunk-red-core) · **Foundry:** v12, v13
 
 ---
 
@@ -51,14 +51,15 @@ Every PC gets a diegetic **Agent** — a themed in-fiction phone/inbox — and t
 - One **Admin Panel** (10 tabs in Comms / Net / World groups), each tab a working surface: an Overview timeline of what happened, what needs you and what's about to fire; a reply desk for NPC mail; a calendar for all mail; a scenes atlas you paint networks onto; a who-knows-whom map; a terminal rack; shard cartridges; a security seismograph and heat thermometers. Pop any tab out into its own window. Its own clean theme (dark, light, high contrast), separate from the player look.
 - A **Sound board**: replace any of the module's sounds with your own files.
 - Ready-made macro compendiums (player + GM), a scoped message purge, journal reorganization, orphan audit, JSON import/export for templates/terminals/themes/spam/programs.
-- A **time provider** so timestamps, countdowns, and expiries follow real time, world time, Simple Calendar, or a disguised in-fiction clock.
+- A **time provider** so timestamps, countdowns, and expiries follow real time, world time, a calendar module (Simple Calendar or a compatible one), or a disguised in-fiction clock.
 
 ---
 
 ## Requirements
 
-- **Foundry VTT v12**
-- **Cyberpunk RED Core** system (skill checks, wealth ledger, role items, and Black ICE actors all use real CPR data)
+- **Foundry VTT v12 or v13**
+- **Cyberpunk RED Core** system: 0.92.x on Foundry v12, 0.93 or later on Foundry v13 (skill checks, wealth ledger, role items, and Black ICE actors all use real CPR data)
+- Optional, for an in-game calendar date: **Simple Calendar** on v12; on v13, **Simple Calendar Reborn** or **Seasons & Stars** with its **Simple Calendar Compatibility Bridge**
 
 ## Installation
 
@@ -73,8 +74,6 @@ Foundry then offers every new release as an update. Enable **Night City Messenge
 **By hand:** download `module.zip` from the [latest release](https://github.com/christinophrappuccino/night-city-messenger/releases/latest) and unpack it to `Data/modules/night-city-messenger` (the folder name must match the module ID exactly).
 
 Release notes live in [CHANGELOG.md](CHANGELOG.md).
-
-> **Known console warning:** Foundry v12 prints a deprecation warning about NeDB compendium packs (`.db` files) — this is harmless and expected; the macro packs will migrate to LevelDB in a future release.
 
 ## Quick start
 

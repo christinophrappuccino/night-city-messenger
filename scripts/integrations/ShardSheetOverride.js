@@ -23,7 +23,7 @@ import { accessMenuEntries } from './AccessPoints.js';
 import { MODULE_ID, SOCKET_OPS } from '../utils/constants.js';
 import { log, isGM, canEncode, canEditShard, resolveOperator } from '../utils/helpers.js';
 import { awaitGmResult } from '../utils/gmRequest.js';
-import { directoryEntryId } from '../utils/compat.js';
+import { directoryEntryId, htmlOf } from '../utils/compat.js';
 import { themedConfirm, themedPrompt } from '../utils/adminTheme.js';
 import { dialogBodyHtml } from '../utils/dialogBody.js';
 import { withShardPrefix, stripShardPrefix } from '../utils/shardNaming.js';
@@ -224,7 +224,8 @@ export class ShardSheetOverride {
       const openFn = isTerminal ? game.nightcity?.openTerminal : game.nightcity?.openDataShard;
       if (openFn) {
         // Hide the sheet element instantly to prevent visual flash
-        const el = sheet.element?.[0] ?? sheet.element;
+        // htmlOf, never element[0]: a <form> root (CPR 0.93 sheets) answers [0] with its FIRST INPUT.
+        const el = htmlOf(sheet.element);
         if (el) el.style.display = 'none';
         // Close and redirect
         sheet.close({ force: true });
@@ -258,8 +259,8 @@ export class ShardSheetOverride {
         if (!isItemsDir && app?.constructor?.name) return;
       }
 
-      let root = html?.[0] ?? html;
-      if (!root?.querySelector) root = app?.element?.[0] ?? app?.element;
+      let root = htmlOf(html);
+      if (!root?.querySelector) root = htmlOf(app?.element);
       if (!root?.querySelector) return;
 
       for (const item of (game.items ?? [])) {
@@ -502,7 +503,10 @@ export class ShardSheetOverride {
       const actor = sheet.actor ?? sheet.document;
       if (!actor?.items) return;
 
-      const root = html[0] ?? html;
+      // htmlOf, never html[0]: CPR 0.93's sheet root is a <form>, and form[0] is its first input — the rows were
+      // searched for inside one <input> and no shard ever got its badge (found live on Foundry v13, 2026-12-10).
+      const root = htmlOf(html) ?? htmlOf(sheet.element);
+      if (!root) return;
 
       for (const item of actor.items) {
         const isShard = item.getFlag(MODULE_ID, 'isDataShard');

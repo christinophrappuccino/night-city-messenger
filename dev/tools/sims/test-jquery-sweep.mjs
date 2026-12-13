@@ -19,13 +19,22 @@ const users = files.filter((f) => f !== 'scripts/utils/compat.js' && /\bhtmlOf\(
 ok(users.length >= 12, `htmlOf is used across the module (${users.length} files)`);
 for (const f of users) {
   const t = read(f);
-  const imp = t.match(/^import \{([^}]*)\} from '([^']*utils\/compat\.js)';$/m);
+  const imp = t.match(/^import \{([^}]*)\} from '([^']*compat\.js)';$/m);
   ok(!!imp && /\bhtmlOf\b/.test(imp[1]), `${f} imports htmlOf from compat.js`);
   if (imp) {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(f), imp[2]));
     ok(target === 'scripts/utils/compat.js', `${f}: the compat import path resolves (${imp[2]})`);
   }
 }
+
+// An application's element is read through htmlOf, never `element[0]` / `html[0] ?? html` in a render hook: a <form>
+// root (Cyberpunk RED 0.93's sheets on Foundry v13) answers [0] with its FIRST INPUT, so the inventory rows were
+// searched for inside one <input> and no shard got its badge (live on v13, 2026-12-10). Comments don't count.
+const stripComments = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+const elementIndex = files.filter((f) => f !== 'scripts/utils/compat.js' && /\belement\??\.?\[0\]/.test(stripComments(read(f))));
+ok(elementIndex.length === 0, `no app.element[0] outside compat.js (use htmlOf): ${elementIndex.join(', ') || 'none'}`);
+const sso = stripComments(read('scripts/integrations/ShardSheetOverride.js'));
+ok(!/\bhtml\??\.?\[0\]/.test(sso), 'ShardSheetOverride (system sheet + directory hooks) never indexes html[0]');
 
 // no uniform field read left behind on jQuery
 const STR = String.raw`('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")`;

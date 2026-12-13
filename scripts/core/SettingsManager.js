@@ -411,7 +411,7 @@ export class SettingsManager {
       default: 'auto',
       choices: {
         auto: 'Auto-Detect',
-        'simple-calendar': 'SimpleCalendar',
+        'simple-calendar': 'Calendar module (Simple Calendar or compatible)',
         'world-time': 'Foundry World Time',
         'real-time': 'Real-World Time',
         'manual': 'Manual (GM Set)',

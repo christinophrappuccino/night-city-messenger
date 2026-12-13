@@ -5,6 +5,14 @@ patch = fixes, minor = new features, major = breaking changes.
 
 ## [Unreleased]
 
+### Added
+- **Foundry v13 support**, alongside v12. On v13 NCM runs with Cyberpunk RED 0.93 or later; on v12 with Cyberpunk RED 0.92.
+- **Calendar modules on Foundry v13.** Simple Calendar stops at v12. NCM now also reads the date from Simple Calendar Reborn, or from Seasons & Stars through its Simple Calendar Compatibility Bridge. Tools → Time Settings names the calendar it found.
+
+### Fixed
+- **Item source book and page on Cyberpunk RED 0.93.** The system now keeps a list of sources; the shard settings window reads and writes the first one (on 0.92 it writes the single field, as before).
+- **Shards on a character sheet on Foundry v13** had no chip badge and no Convert button. Cyberpunk RED 0.93's sheets are forms, and NCM looked for the inventory rows in the wrong element.
+
 ## [2.5.2] — 2026-12-02
 
 ### Fixed

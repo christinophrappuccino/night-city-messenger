@@ -93,3 +93,23 @@ export function hasWealth(actor) { return !!actor?.system?.wealth; }
 export const PRICE_PATH = 'system.price.market';
 /** An item's market price (`system.price.market`), or `fallback`. */
 export function marketPrice(item, fallback = 0) { return item?.system?.price?.market ?? fallback; }
+
+// ─── Sourcebook ─────────────────────────────────────────────────────────────
+// CPR 0.92 (Foundry v12) keeps ONE `system.source {book, page}`; CPR 0.93 (Foundry v13) made it a list,
+// `system.sources [{book, page}, …]`, and deprecated the single field (its migration folds it into the list).
+// NCM edits the first entry; the list's other entries are kept.
+/** Does this item use the 0.93+ list? */
+function usesSourceList(item) { return Array.isArray(item?.system?.sources); }
+/** An item's (first) sourcebook: `{ book, page }`, `{ book: '', page: 0 }` when it has none. */
+export function itemSource(item) {
+  const s = usesSourceList(item) ? item.system.sources[0] : item?.system?.source;
+  return { book: s?.book || '', page: Number(s?.page) || 0 };
+}
+/** The update object that sets an item's (first) sourcebook, for whichever shape the item's system uses. */
+export function itemSourceUpdate(item, { book = '', page = 0 } = {}) {
+  const entry = { book: String(book || ''), page: Math.max(0, parseInt(page, 10) || 0) };
+  if (!usesSourceList(item)) return { 'system.source.book': entry.book, 'system.source.page': entry.page };
+  const rest = item.system.sources.slice(1).map((s) => ({ book: s?.book || '', page: Number(s?.page) || 0 }));
+  // An empty first entry on an item with no other sources means "no source", not a blank row in the list.
+  return { 'system.sources': (entry.book || entry.page || rest.length) ? [entry, ...rest] : [] };
+}

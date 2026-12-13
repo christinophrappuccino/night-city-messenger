@@ -171,7 +171,7 @@ export class ToolsTab extends BaseTab {
 
     // Status badges
     const scBadge = info.hasSimpleCalendar
-      ? '<span style="color:#00ff41;">● Detected</span>'
+      ? `<span style="color:#00ff41;">● ${escapeHtml(info.calendarLabel || 'Detected')}</span>`
       : '<span style="color:#555570;">○ Not found</span>';
     const stBadge = info.hasSmallTime
       ? '<span style="color:#00ff41;">● Detected</span>'
@@ -217,7 +217,7 @@ export class ToolsTab extends BaseTab {
           <div style="${S.sep}"></div>
           <div style="${S.row} margin-bottom:0;">
             <div style="flex:1;">
-              <div style="${S.monoSm}"><i class="fas fa-calendar" style="font-size:8px; margin-right:4px;"></i> SimpleCalendar: ${scBadge}</div>
+              <div style="${S.monoSm}"><i class="fas fa-calendar" style="font-size:8px; margin-right:4px;"></i> Calendar: ${scBadge}</div>
             </div>
             <div style="flex:1;">
               <div style="${S.monoSm}"><i class="fas fa-clock" style="font-size:8px; margin-right:4px;"></i> SmallTime: ${stBadge}</div>
@@ -230,7 +230,7 @@ export class ToolsTab extends BaseTab {
           <div style="${S.label}">Time Provider</div>
           <select id="ncm-tc-mode" style="${S.select}">
             <option value="auto" ${info.mode === 'auto' ? 'selected' : ''}>Auto-Detect (recommended)</option>
-            <option value="simple-calendar" ${info.mode === 'simple-calendar' ? 'selected' : ''} ${!info.hasSimpleCalendar ? 'disabled' : ''}>SimpleCalendar${!info.hasSimpleCalendar ? ' (not installed)' : ''}</option>
+            <option value="simple-calendar" ${info.mode === 'simple-calendar' ? 'selected' : ''} ${!info.hasSimpleCalendar ? 'disabled' : ''}>Calendar module${info.hasSimpleCalendar ? ` (${info.calendarLabel})` : ' (not installed)'}</option>
             <option value="world-time" ${info.mode === 'world-time' ? 'selected' : ''}>Foundry World Time${info.hasSmallTime ? ' (SmallTime)' : ''}</option>
             <option value="real-time" ${info.mode === 'real-time' ? 'selected' : ''}>Real-World Time</option>
             <option value="manual" ${info.mode === 'manual' ? 'selected' : ''}>Manual (GM Set)</option>
@@ -396,7 +396,7 @@ export class ToolsTab extends BaseTab {
 
         const hints = {
           'auto': 'Automatically picks the best available time source. Currently resolves to: ' + info.effectiveLabel,
-          'simple-calendar': 'Uses SimpleCalendar\'s game clock. Requires the SimpleCalendar module.',
+          'simple-calendar': 'Uses your calendar module\'s date. Works with Simple Calendar (Foundry v12), Simple Calendar Reborn, or Seasons & Stars with its Simple Calendar bridge (Foundry v13).',
           'world-time': 'Uses Foundry\'s built-in world time. Compatible with SmallTime and other modules that control game.time.worldTime.',
           'real-time': 'Uses your real-world wall clock. Timestamps will reflect actual time.',
           'manual': 'Time only advances when you manually set or advance it. Full GM control.',
