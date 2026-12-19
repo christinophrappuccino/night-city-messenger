@@ -3,7 +3,7 @@
 All notable changes to Night City Messenger. Versions follow `MAJOR.MINOR.PATCH`:
 patch = fixes, minor = new features, major = breaking changes.
 
-## [Unreleased]
+## [2.6.0] — 2026-12-19
 
 ### Added
 - **Foundry v13 support**, alongside v12. On v13 NCM runs with Cyberpunk RED 0.93 or later; on v12 with Cyberpunk RED 0.92.
