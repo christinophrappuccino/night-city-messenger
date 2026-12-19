@@ -14,7 +14,7 @@
 
 import { ncmNotify, tipText } from '../../utils/notify.js';
 import { MODULE_ID } from '../../utils/constants.js';
-import { formatCyberDate, getPlayerCharacters } from '../../utils/helpers.js';
+import { formatCyberDate, getPlayerCharacters, isPlayerCharacter } from '../../utils/helpers.js';
 import { showNamePicker } from '../../utils/namePicker.js';
 import { PLAN_NAMES, holdsItem } from '../../utils/phoneEmergency.js';
 import { splitExtension, savedContactFor, officeRowOf, officeShowsBoard,normaliseNumber, parseNumber, seenFrom, fullForm, placeOf, isUnlisted, rowOf, numberAt, asKeys, PICK_STEPS, rowsAtStep, pathOf } from '../../utils/phoneNumbering.js';
@@ -62,7 +62,7 @@ export function phoneBook(viewer) {
     .map((c) => ({ name: c.name || c.phone, number: c.phone, normal: normaliseNumber(c.phone, home), img: c.portrait || c.customImg || '' }));
   // an NPC's Agent: the people that NPC knows (utils/npcKnows.js), with a number — its own phone book
   const mcs = game.nightcity?.masterContactService;
-  const npc = actor && !actor.hasPlayerOwner ? mcs?.getByActorId?.(actor.id) : (!actor && viewer.actorId ? mcs?.getContact?.(viewer.actorId) : null);
+  const npc = actor && !isPlayerCharacter(actor) ? mcs?.getByActorId?.(actor.id) : (!actor && viewer.actorId ? mcs?.getContact?.(viewer.actorId) : null);
   if (npc && s) {
     for (const k of mcs.npcKnows?.(npc.id) || []) {
       const number = s.numberOfContact(k.id) || (k.actorId ? s.numberOf(k.actorId) : '');
@@ -73,7 +73,7 @@ export function phoneBook(viewer) {
   // the GM knows every number in the directory — but a player character's Messenger shows that character's own book,
   // whoever opens it (tester 2026-11-10: the GM, or an Assistant GM logged in "as the player", saw everyone, burners
   // and aliases included, in a character's Speed dial and read it as the push having given them all)
-  if (game.user.isGM && !actor?.hasPlayerOwner) {
+  if (game.user.isGM && !isPlayerCharacter(actor)) {
     for (const l of Object.values(s?.lines?.() || {})) {
       const n = normaliseNumber(l.number, home);
       if (!list.some((x) => x.normal === n)) list.push({ name: l.owner?.name || l.number, number: l.number, normal: n, img: '' });

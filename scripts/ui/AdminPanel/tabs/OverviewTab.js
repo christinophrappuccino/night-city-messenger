@@ -23,7 +23,7 @@
 import { ncmNotify } from '../../../utils/notify.js';
 import { MODULE_ID } from '../../../utils/constants.js';
 import { openGuide } from '../../../utils/guides.js';
-import { log, getPlayerCharacters, isSelectableCharacter, resolveDisplayName, formatCyberDate, getSetting } from '../../../utils/helpers.js';
+import { log, getPlayerCharacters, isSelectableCharacter, resolveDisplayName, formatCyberDate, getSetting, isPlayerCharacter, isAssistantGM } from '../../../utils/helpers.js';
 import { adminConfirm } from '../../../utils/adminTheme.js';
 import { showNamePicker } from '../../../utils/namePicker.js';
 import { MessageRepository } from '../../../data/MessageRepository.js';
@@ -126,7 +126,7 @@ export class OverviewTab extends BaseTab {
       const actor = who.isContact ? null : game.actors?.get(who.ownerId);
       const contact = who.isContact ? mcs?.getContact?.(who.ownerId) : null;
       const linked = contact?.actorId ? game.actors?.get(contact.actorId) : null;
-      const isPlayer = !!(actor?.hasPlayerOwner || linked?.hasPlayerOwner);
+      const isPlayer = !!(isPlayerCharacter(actor) || isPlayerCharacter(linked));
       const msgs = [];
       for (const page of journal.pages ?? []) {
         const m = repo?._pageToMessage?.(page);
@@ -149,7 +149,7 @@ export class OverviewTab extends BaseTab {
 
   /** A player typed it: the sender's character is player-owned, or a terminal impersonation. */
   _fromPlayer(m, viaByBase) {
-    if (m.fromActorId && game.actors?.get(m.fromActorId)?.hasPlayerOwner) return true;
+    if (m.fromActorId && isPlayerCharacter(game.actors?.get(m.fromActorId))) return true;
     return !!viaByBase.get(String(m.messageId || ''))?.impersonated;
   }
 
@@ -351,8 +351,8 @@ export class OverviewTab extends BaseTab {
     const players = [];
     const scenes = new Map();
     for (const user of game.users ?? []) {
-      if (user.isGM) continue;
-      const actor = user.character || game.actors?.find?.(a => a.hasPlayerOwner && isSelectableCharacter(a) && a.ownership?.[user.id] >= 3) || null;
+      if (user.isGM && !(isAssistantGM(user) && user.character)) continue;
+      const actor = user.character || game.actors?.find?.(a => isPlayerCharacter(a) && isSelectableCharacter(a) && a.ownership?.[user.id] >= 3) || null;
       if (!actor && !user.active) continue;
       const online = !!user.active;
       const sceneId = online ? (user.viewedScene || '') : '';

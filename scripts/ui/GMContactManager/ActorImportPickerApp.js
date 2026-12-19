@@ -13,7 +13,7 @@
 
 import { ncmNotify } from '../../utils/notify.js';
 import { MODULE_ID, TEMPLATES } from '../../utils/constants.js';
-import { log, isPersonActor } from '../../utils/helpers.js';
+import { log, isPersonActor, isPlayerCharacter } from '../../utils/helpers.js';
 import { BaseApplication } from '../BaseApplication.js';
 import { firstRole } from '../../utils/cpr.js';
 
@@ -59,7 +59,7 @@ export class ActorImportPickerApp extends BaseApplication {
     );
 
     const actors = (game.actors?.contents ?? [])
-      .filter(a => !a.hasPlayerOwner && isPersonActor(a) && !linkedActorIds.has(a.id))
+      .filter(a => !isPlayerCharacter(a) && isPersonActor(a) && !linkedActorIds.has(a.id))
       .map(a => {
         // CPR roles are actor items (type 'role'), not actor.system.role.
         const roleItem = firstRole(a);

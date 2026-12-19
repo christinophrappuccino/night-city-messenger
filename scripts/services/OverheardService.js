@@ -10,7 +10,7 @@
 
 import { ncmNotify } from '../utils/notify.js';
 import { MODULE_ID, SOCKET_OPS } from '../utils/constants.js';
-import { log, isGM, isFromGM, getPlayerCharacters, generateId, getSetting, isPrimaryGM } from '../utils/helpers.js';
+import { log, isGM, isFromGM, getPlayerCharacters, generateId, getSetting, isPrimaryGM, playerOwnersOf } from '../utils/helpers.js';
 import { typeOutMs } from '../utils/callModel.js';
 import { holdsItem } from '../utils/phoneEmergency.js';
 import { activeEffects, nodeIsUp } from '../utils/networkNodes.js';
@@ -172,7 +172,7 @@ export class OverheardService {
     if (run.ended) return;
     for (const pc of getPlayerCharacters()) {
       const actor = pc.actor; if (!actor) continue;
-      const user = game.users.find((u) => u.active && !u.isGM && actor.testUserPermission(u, 'OWNER'));
+      const user = playerOwnersOf(actor).find((u) => u.active);
       if (!user || run.listeners.has(user.id)) continue;
       for (const w of this.waysOf(actor, run.script).ways) {
         if (!['room', 'tap'].includes(w.k)) continue;

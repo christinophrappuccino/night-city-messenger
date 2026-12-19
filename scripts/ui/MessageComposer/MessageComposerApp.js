@@ -19,7 +19,7 @@ import { ncmNotify, escapeHtml } from '../../utils/notify.js';
 import { MODULE_ID, EVENTS, SEND_AS_FLAG } from '../../utils/constants.js';
 import { pickSenderChoice } from '../../utils/identities.js';
 import { getInitials, getAvatarColor } from '../../utils/designHelpers.js';
-import { formatCyberDate, normalizeAnonStyle, ANON_DEFAULT_ALIAS, ANON_MASKED_EMAIL, resolveDisplayName, resolveDisplayPortrait, resolveOperator, isHiddenCharacter, isSelectableCharacter, getSetting } from '../../utils/helpers.js';
+import { formatCyberDate, normalizeAnonStyle, ANON_DEFAULT_ALIAS, ANON_MASKED_EMAIL, resolveDisplayName, resolveDisplayPortrait, resolveOperator, isHiddenCharacter, isSelectableCharacter, getSetting, isPlayerCharacter } from '../../utils/helpers.js';
 import { adjustWealth } from '../../utils/wealth.js';
 import { CyberTimePicker } from '../components/CyberTimePicker.js';
 import { applyGmView, applyAdminZoom, toggleGmView, playerDialog, adminPrompt, adminConfirm } from '../../utils/adminTheme.js';
@@ -1560,7 +1560,7 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
     const mcs = game.nightcity?.masterContactService;
     if (this.fromContact?.id) return this.fromContact.id;
     const actor = this.fromActorId ? game.actors?.get(this.fromActorId) : null;
-    if (!actor || actor.hasPlayerOwner) return null;
+    if (!actor || isPlayerCharacter(actor)) return null;
     return mcs?.getByActorId?.(actor.id)?.id || null;
   }
 
@@ -3554,7 +3554,7 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
     if (this.fromContact?.email) return this.fromContact.email;
     // A starred main identity beats a registered address left from before a move.
     const starred = game.nightcity?.masterContactService?.getByActorId?.(this.fromActorId);
-    if (starred?.primaryIdentity && starred.email && !game.actors?.get(this.fromActorId)?.hasPlayerOwner) return starred.email;
+    if (starred?.primaryIdentity && starred.email && !isPlayerCharacter(game.actors?.get(this.fromActorId))) return starred.email;
     const flagged = this.contactRepo?.getActorEmail(this.fromActorId) || '';
     if (flagged) return flagged;
     const mcs = game.nightcity?.masterContactService;

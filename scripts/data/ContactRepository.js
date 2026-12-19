@@ -13,7 +13,7 @@
  */
 
 import { MODULE_ID } from '../utils/constants.js';
-import { isSelectableCharacter } from '../utils/helpers.js';
+import { isSelectableCharacter, isPlayerCharacter } from '../utils/helpers.js';
 import { serializeMethods } from '../utils/serialize.js';
 
 /**
@@ -543,7 +543,7 @@ export class ContactRepository {
           email,
           img: actor.img,
           type: actor.type,
-          isPlayerOwned: actor.hasPlayerOwner,
+          isPlayerOwned: isPlayerCharacter(actor),
         });
       }
     }

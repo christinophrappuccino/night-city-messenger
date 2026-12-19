@@ -9,7 +9,7 @@
 
 import { ncmNotify } from '../utils/notify.js';
 import { MODULE_ID } from '../utils/constants.js';
-import { log, getSetting } from '../utils/helpers.js';
+import { log, getSetting, isPlayerCharacter } from '../utils/helpers.js';
 
 export class EmailService {
   /**
@@ -343,7 +343,7 @@ export class EmailService {
             email,
             portrait: actor.img,
             actorId: actor.id,
-            type: actor.hasPlayerOwner ? 'player' : 'npc',
+            type: isPlayerCharacter(actor) ? 'player' : 'npc',
           });
           log.info(`EmailService: Created master contact for ${actor.name}`);
         }

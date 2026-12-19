@@ -79,7 +79,7 @@ const MODULE_ID = 'night-city-messenger';
   const asGm = phoneBook({ actorId: 'pc' }).map((b) => b.name);
   ok(asGm.join() === 'Judy', 'a GM (or Assistant GM) opening that character\'s Messenger sees the same, not the whole directory (it listed every line, burners and aliases)');
   ok(phoneBook({ actorId: 'npc' }).length === 3, 'the GM on an NPC\'s Messenger still has every number to dial');
-  ok(read('scripts/ui/MessageViewer/callsTab.js').includes('if (game.user.isGM && !actor?.hasPlayerOwner) {'), 'the rule sits in phoneBook (Speed dial, the Book and the dial-by-name all read it)');
+  ok(read('scripts/ui/MessageViewer/callsTab.js').includes('if (game.user.isGM && !isPlayerCharacter(actor)) {'), 'the rule sits in phoneBook (Speed dial, the Book and the dial-by-name all read it)');
 }
 
 console.log(`test-tester-round-2026-11-10: ${pass} passed, ${fail} failed`);

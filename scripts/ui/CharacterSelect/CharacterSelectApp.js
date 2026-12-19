@@ -10,7 +10,7 @@
 import { ncmNotify } from '../../utils/notify.js';
 import { BaseApplication } from '../BaseApplication.js';
 import { MODULE_ID } from '../../utils/constants.js';
-import { log, isGM, isHiddenCharacter } from '../../utils/helpers.js';
+import { log, isGM, isHiddenCharacter, isPlayerCharacter } from '../../utils/helpers.js';
 import { MessageRepository } from '../../data/MessageRepository.js';
 import { gmInboxRoster } from '../../utils/inboxRoster.js';
 import { roleItems, roleRank } from '../../utils/cpr.js';
@@ -121,7 +121,7 @@ export class CharacterSelectApp extends BaseApplication {
       if (!isGM() && !actor.isOwner) continue;
       if (actor.type !== 'character' || isHiddenCharacter(actor.id)) continue;
       // A GM's unowned characters are NPCs, and list with the rest of them.
-      if (isGM() && !actor.hasPlayerOwner && actor.id !== game.user.character?.id) continue;
+      if (isGM() && !isPlayerCharacter(actor) && actor.id !== game.user.character?.id) continue;
 
       const email = game.nightcity?.contactRepository?.getActorEmail?.(actor.id)
         || actor.getFlag?.(MODULE_ID, 'emailHandle')

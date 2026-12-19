@@ -9,7 +9,7 @@
  */
 
 import { MODULE_ID, SOCKET_OPS, EVENTS } from '../utils/constants.js';
-import { log, isGM, formatCyberDate, isPrimaryGM, getSetting } from '../utils/helpers.js';
+import { log, isGM, formatCyberDate, isPrimaryGM, getSetting, isPlayerCharacter } from '../utils/helpers.js';
 import { identitiesOf, identityRole, groupKeyOf, identitiesOfKey, identitiesOfContact, identityInboxId } from '../utils/identities.js';
 import {
   PAGE_LINES, lineText, titleText, safeImage, sanitizeCard, memberKeyOf, sanitizeMember, isIn, canSee, openSpan, closeSpan,
@@ -106,7 +106,7 @@ export class ConversationService {
     return root ? game.actors?.get(root.actorId) || null : null;
   }
 
-  isNpc(member) { const a = this._actorOf(member); return !a || !a.hasPlayerOwner; }
+  isNpc(member) { const a = this._actorOf(member); return !a || !isPlayerCharacter(a); }
 
   _displayOf(member) {
     const c = member.contactId ? this.directory.find((x) => x.id === member.contactId) : null;
@@ -198,7 +198,7 @@ export class ConversationService {
   unreadConversations(actorId) { return this.rowsFor(actorId).filter((r) => r.unread > 0).length; }
 
   /** Every character this user can read for. */
-  _myActors() { return (game.actors?.contents || []).filter((a) => a.isOwner && a.hasPlayerOwner); }
+  _myActors() { return (game.actors?.contents || []).filter((a) => a.isOwner && isPlayerCharacter(a)); }
   totalUnread() { return isGM() ? 0 : new Set(this._myActors().flatMap((a) => this.rowsFor(a.id).filter((r) => r.unread > 0).map((r) => r.id))).size; }
 
   /** I've read up to here. Held in memory and written after a pause: it lives on the user, so it redraws no character sheet. */

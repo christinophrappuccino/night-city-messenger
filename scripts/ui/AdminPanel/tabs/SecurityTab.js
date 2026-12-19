@@ -17,7 +17,7 @@
 
 import { ncmNotify } from '../../../utils/notify.js';
 import { BaseTab } from '../BaseTab.js';
-import { log, whisperCardHtml, gateSkillsOf } from '../../../utils/helpers.js';
+import { log, whisperCardHtml, gateSkillsOf, playerOwnersOf } from '../../../utils/helpers.js';
 import { SKILL_MAP } from '../../../utils/constants.js';
 import { TraceService } from '../../../services/TraceService.js';
 import { adminDialog, adminConfirm } from '../../../utils/adminTheme.js';
@@ -1131,7 +1131,7 @@ export class SecurityTab extends BaseTab {
           });
           if (!!htmlOf(html).querySelector('[name="tp"]')?.checked) {
             const a = game.actors?.get(actorId);
-            const owners = a ? (game.users?.filter(u => !u.isGM && a.testUserPermission?.(u, 'OWNER')).map(u => u.id) ?? []) : [];
+            const owners = a ? playerOwnersOf(a).map(u => u.id) : [];
             if (owners.length) ChatMessage.create({
               content: whisperCardHtml({ tone: 'danger', icon: 'fa-lock', title: 'Locked Out', lines: [`<b>${reason ? esc(reason) + ' ' : ''}You're locked out — the system slammed the door.</b>`] }),
               whisper: owners,

@@ -15,7 +15,7 @@
 
 import { ncmNotify } from '../utils/notify.js';
 import { MODULE_ID, EVENTS } from '../utils/constants.js';
-import { resolveDisplayName } from '../utils/helpers.js';
+import { resolveDisplayName, isPlayerCharacter } from '../utils/helpers.js';
 import { serialize } from '../utils/serialize.js';
 
 // ── Folder names (plain, functional, GM-friendly) ──
@@ -301,7 +301,7 @@ export class MessageRepository {
    */
   _computeOwnership(actor) {
     const ownership = { default: 0 };
-    if (actor?.hasPlayerOwner) {
+    if (isPlayerCharacter(actor)) {
       for (const [userId, level] of Object.entries(actor.ownership)) {
         if (level === CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER && userId !== 'default') {
           ownership[userId] = CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER;

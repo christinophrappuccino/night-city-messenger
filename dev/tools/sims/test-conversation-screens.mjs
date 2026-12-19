@@ -46,7 +46,7 @@ ok(!/field: *[`'"]/.test(pane), 'no dialog field is passed as a string');
 ok(/startConversationDialog\(\{ host: this\.element\.querySelector\('\.ncm-viewer'\) \|\| this\.element, actorId: this\.actorId, gm \}\)/.test(viewer), 'the inbox opens the GM form for a GM');
 ok(/this\.actorId = owner;/.test(viewer) && /inboxOwnerOf\(starter\)/.test(viewer), 'the inbox follows the NPC you joined as');
 ok(!/pickPeople\(null/.test(pane), 'Join as is one click, not a multi-select with Done');
-ok(/hasPlayerOwner && !identityRole/.test(pane), "the NPC list leaves out the players' characters");
+ok(/isPlayerCharacter\(actor\) && !identityRole/.test(pane), "the NPC list leaves out the players' characters");
 
 /* the GM mode is invisible */
 ok(/_read\(c\) \{\s*if \(this\.admin\) return;/.test(pane), 'watching marks nothing read');

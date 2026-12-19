@@ -549,6 +549,17 @@ export class SettingsManager {
       default: [],
     });
 
+    // Extra characters an Assistant GM plays, beyond the one assigned on their user
+    // (Discord 2026-12-18). Foundry can't tell: an Assistant GM owns every actor.
+    game.settings.register(MODULE_ID, 'assistantCharacters', {
+      name: 'Assistant GM Characters',
+      hint: '{ actorId: userId } — characters an Assistant GM plays. Edited in Admin → Tools.',
+      scope: 'world',
+      config: false,
+      type: Object,
+      default: {},
+    });
+
     game.settings.register(MODULE_ID, 'operatorActorId', {
       name: 'Operator Character',
       hint: 'The character this client acts as in terminals and data shards.',

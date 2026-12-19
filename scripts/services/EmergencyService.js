@@ -9,7 +9,7 @@
  */
 
 import { MODULE_ID, SOCKET_OPS, EVENTS } from '../utils/constants.js';
-import { log, isGM, formatCyberDate, getSetting } from '../utils/helpers.js';
+import { log, isGM, formatCyberDate, getSetting, playerOwnersOf } from '../utils/helpers.js';
 import { sanitizeEmergency, traumaPlan, traumaLine, backupArt, holdsItem, roleRank, backupOptions, backupDefault, backupResult, backupLook, autoCallDue, PLAN_NAMES, roundDue, orgForPerson, pickVoice, backupLayers, traumaLayers, BACKUP_SLOTS, TRAUMA_SLOTS } from '../utils/phoneEmergency.js';
 import { specialList, specialKey } from '../utils/phoneNumbering.js';
 import { isFeatureOn } from '../utils/features.js';
@@ -235,7 +235,7 @@ export class EmergencyService {
     const items = actor.items?.contents || [];
     if (!autoCallDue(this.config, { hp: v.hp, body: v.body, wasHp, items })) return;
     if (this.planFor(actor) === 'none' || this.planInUse(actor.id)) return;
-    const owners = game.users.filter((u) => u.active && !u.isGM && actor.testUserPermission(u, 'OWNER'));
+    const owners = playerOwnersOf(actor).filter((u) => u.active);
     if (owners.length) { this.socket.emit(SOCKET_OPS.CALL_EMERGENCY, { op: 'auto', actorId: actor.id, userId: owners[0].id }); return; }
     // nobody is at the screen: the call still goes out
     const info = this.traumaInfo(actor);

@@ -13,7 +13,7 @@ import { ncmNotify } from '../../../utils/notify.js';
 import { networkLoad } from '../../../utils/callNet.js';
 import { BaseTab } from '../BaseTab.js';
 import { MODULE_ID } from '../../../utils/constants.js';
-import { getPlayerCharacters, formatCyberDate, resolveDisplayPortrait } from '../../../utils/helpers.js';
+import { getPlayerCharacters, formatCyberDate, resolveDisplayPortrait, isPlayerCharacter } from '../../../utils/helpers.js';
 import { showNamePicker } from '../../../utils/namePicker.js';
 import { themedConfirm } from '../../../utils/adminTheme.js';
 import { dialogBodyHtml } from '../../../utils/dialogBody.js';
@@ -117,7 +117,7 @@ export class PhoneTab extends BaseTab {
       // voicemail: the nav counts unheard messages left for NPCs (the ones only the GM can pick up)
       const vmb = voicemailBoxes(s.allVoicemails?.() || [], {
         ownerName: (v) => (v.ownerIsContact ? mcs?.getContact?.(v.ownerId)?.name : game.actors?.get(v.ownerId)?.name) || v.to?.name || 'Unknown',
-        isNpc: (v) => v.ownerIsContact || !game.actors?.get(v.ownerId)?.hasPlayerOwner,
+        isNpc: (v) => v.ownerIsContact || !isPlayerCharacter(game.actors?.get(v.ownerId)),
         fmt: (t) => formatCyberDate(t), shut: this._shut, open: this._open,
         q: this._vmQ, show: this._vmShow, group: this._vmGroup, limits: this._limits, now: nowIso(),
         fmtDay: dayText, fmtTime: (t) => formatCyberDate(t, { timeOnly: true }),

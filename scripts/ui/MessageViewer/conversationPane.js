@@ -9,7 +9,7 @@
 
 import { ncmNotify, tipText, cssUrl } from '../../utils/notify.js';
 import { MODULE_ID, CHAT_EMOJI } from '../../utils/constants.js';
-import { formatCyberDate, getPlayerCharacters, isHiddenCharacter, isPersonActor } from '../../utils/helpers.js';
+import { formatCyberDate, getPlayerCharacters, isHiddenCharacter, isPersonActor, isPlayerCharacter, playerOwnersOf } from '../../utils/helpers.js';
 import { identityRole } from '../../utils/identities.js';
 import { parseNumber, fullForm } from '../../utils/phoneNumbering.js';
 import { isIn, canSee, visibleLines, LINE_MAX, titleFor, previewOf, pushRecentNpc, npcKey } from '../../utils/conversations.js';
@@ -86,13 +86,13 @@ async function pickNpc(title) {
   for (const c of dir) {
     if (c.sendOnly || mcs?.isSendOnly?.(c.email)) continue;
     const actor = c.actorId ? game.actors?.get(c.actorId) : null;
-    if (actor?.hasPlayerOwner && !identityRole(dir, c)?.isAlias) continue;
+    if (isPlayerCharacter(actor) && !identityRole(dir, c)?.isAlias) continue;
     const id = `c:${c.id}`;
     entries.push({ id, name: c.name, group: identityRole(dir, c)?.isAlias ? 'Aliases' : (c.role || 'NPCs'), sub: c.email || '', img: c.portrait || undefined });
     raws.set(id, { contactId: c.id, actorId: actor?.id || null, email: c.email, name: c.name });
   }
   for (const a of game.actors || []) {
-    if (a.hasPlayerOwner || !isPersonActor(a) || dir.some((c) => c.actorId === a.id)) continue;
+    if (isPlayerCharacter(a) || !isPersonActor(a) || dir.some((c) => c.actorId === a.id)) continue;
     const id = `a:${a.id}`;
     entries.push({ id, name: a.name, group: 'NPC actors', img: a.img || undefined });
     raws.set(id, { actorId: a.id, name: a.name });
@@ -376,14 +376,14 @@ export class ConversationPane {
       ${this.gm ? btn('Delete conversation', 'fa-trash', 'data-cv="delete"', 'ncm-conv__btn--bad') : btn('Leave', 'fa-right-from-bracket', 'data-cv="leave"', 'ncm-conv__btn--bad')}</div></aside>`;
   }
 
-  _playerOf(m) { const a = svc()._actorOf(m); const u = a ? game.users?.find?.((x) => !x.isGM && a.testUserPermission(x, 'OWNER')) : null; return u?.name || 'nobody online'; }
+  _playerOf(m) { const a = svc()._actorOf(m); const u = playerOwnersOf(a)[0]; return u?.name || 'nobody online'; }
 
   /** How far they have read, from the users who play them. An NPC has read everything up to when it last spoke. */
   _readWord(c, m) {
     if (svc().isNpc(m)) { const w = svc().waiting(c); return w.n ? `${w.n} waiting on an answer` : 'Up to date'; }
     const a = svc()._actorOf(m);
     let best = 0;
-    for (const u of game.users || []) if (!u.isGM && a?.testUserPermission(u, 'OWNER')) best = Math.max(best, Number(u.getFlag?.(MODULE_ID, 'conversationState')?.[c.id]?.read?.[m.key]) || 0);
+    for (const u of playerOwnersOf(a)) best = Math.max(best, Number(u.getFlag?.(MODULE_ID, 'conversationState')?.[c.id]?.read?.[m.key]) || 0);
     return best >= c.lastSeq ? 'Read to the end' : best ? `${c.lastSeq - best} unread` : 'Not opened yet';
   }
 
@@ -619,7 +619,7 @@ export function startConversationDialog({ host, actorId = null, gm = false }) {
     const choices = gm ? [] : s.joinChoices(actorId);
     const recent = gm ? recentNpcs() : [];
     const openNpc = gm && actorId ? game.actors?.get(actorId) : null;
-    const openIsNpc = gm && actorId && (openNpc ? !openNpc.hasPlayerOwner : s.directory.some((c) => c.id === actorId));
+    const openIsNpc = gm && actorId && (openNpc ? !isPlayerCharacter(openNpc) : s.directory.some((c) => c.id === actorId));
     const startAs = openIsNpc ? (s.joinChoices(actorId).find((c) => !c.alias) || null) : null;
     const st = { people: [], as: gm ? (startAs || recent[0] || null) : choices[0] };
     const scrim = document.createElement('div');

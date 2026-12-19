@@ -20,7 +20,7 @@
  */
 
 import { MODULE_ID, EVENTS, ENCRYPTION_TYPES, SOCKET_OPS } from '../utils/constants.js';
-import { log, chatCardTime } from '../utils/helpers.js';
+import { log, chatCardTime, playerOwnersOf } from '../utils/helpers.js';
 import { renderTemplate } from '../utils/compat.js';
 import { iceAttack, iceClass, isBlackIceActor } from '../utils/cpr.js';
 
@@ -219,9 +219,9 @@ export class ICEService {
       // on another client (a GM escalation striking a player's actor), the
       // operator's own screen never saw it. Ping the actor's active players.
       try {
-        const owners = game.users
-          ?.filter(u => u.active && !u.isGM && u.id !== game.user.id && actor.testUserPermission?.(u, 'OWNER'))
-          .map(u => u.id) ?? [];
+        const owners = playerOwnersOf(actor)
+          .filter(u => u.active && u.id !== game.user.id)
+          .map(u => u.id);
         if (owners.length) {
           game.nightcity?.socketManager?.emit(SOCKET_OPS.SECURITY_NOTIFY, {
             userIds: owners,

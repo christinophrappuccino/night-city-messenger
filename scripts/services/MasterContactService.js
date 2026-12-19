@@ -8,7 +8,7 @@
  */
 
 import { MODULE_ID, EVENTS } from '../utils/constants.js';
-import { log, isGM, isPrimaryGM } from '../utils/helpers.js';
+import { log, isGM, isPrimaryGM, isPlayerCharacter } from '../utils/helpers.js';
 import { identitiesOf, identitiesOfContact, primaryOf, identityRole, groupKeyOf, entryStandsFor, senderChoices, reparentAliases, planIdentityRepairs } from '../utils/identities.js';
 import { sanitizeKnows, knowsHolder, knowsOf, knownByNpcs, withKnows, ownIds } from '../utils/npcKnows.js';
 import { firstRole } from '../utils/cpr.js';
@@ -130,7 +130,7 @@ export class MasterContactService {
     try {
       if (!actorId || !isGM()) return;
       const actor = game.actors?.get(actorId);
-      if (!actor || actor.hasPlayerOwner) return;
+      if (!actor || isPlayerCharacter(actor)) return;
       const main = primaryOf(this._contacts, actorId);
       const email = (main?.email || '').trim();
       if (!email || !email.includes('@')) return;
@@ -155,7 +155,7 @@ export class MasterContactService {
     const first = !this.identitiesFor(actorId).length;
     const res = await this.addContact({
       name: data.name || actor.name, email: data.email || '', actorId,
-      portrait: data.portrait || null, type: actor.hasPlayerOwner ? 'player' : 'npc',
+      portrait: data.portrait || null, type: isPlayerCharacter(actor) ? 'player' : 'npc',
       notes: first ? '' : `Another identity of ${actor.name}.`,
     });
     if (res.success && first) await this.setPrimaryIdentity(res.contact.id);
@@ -676,7 +676,7 @@ export class MasterContactService {
         email,
         portrait: actor.img,
         actorId: actor.id,
-        type: actor.hasPlayerOwner ? 'player' : 'npc',
+        type: isPlayerCharacter(actor) ? 'player' : 'npc',
       });
       imported++;
     }
@@ -701,7 +701,7 @@ export class MasterContactService {
 
     for (const actor of game.actors) {
       // Only re-verify player-owned actors — NPC contacts are GM-managed
-      if (!actor.hasPlayerOwner) continue;
+      if (!isPlayerCharacter(actor)) continue;
 
       try {
         const result = await contactRepo.reverifyAllContacts(actor.id);

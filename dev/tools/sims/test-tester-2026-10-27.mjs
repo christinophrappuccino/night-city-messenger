@@ -106,7 +106,7 @@ globalThis.ui = { notifications: { info: () => {}, warn: () => {}, error: () => 
   ok(MessageService.prototype._senderEmailFor.call(ms, { fromActorId: 'exec', fromContactId: 'old' }, actors.exec) === 'exec@ancient.nc', 'an explicitly picked alias still wins');
   ok(MessageService.prototype._senderEmailFor.call(ms, { fromActorId: 'pc' }, actors.pc) === 'v@nightcity.net', 'PC: the registered address still wins');
   const comp = read('scripts/ui/MessageComposer/MessageComposerApp.js');
-  ok(/starred\?\.primaryIdentity && starred\.email && !game\.actors\?\.get\(this\.fromActorId\)\?\.hasPlayerOwner/.test(comp), 'composer header follows the same NPC-only rule');
+  ok(/starred\?\.primaryIdentity && starred\.email && !isPlayerCharacter\(game\.actors\?\.get\(this\.fromActorId\)\)/.test(comp), 'composer header follows the same NPC-only rule');
 }
 
 // ═══ 2. Bypass skills with their own DV ═══

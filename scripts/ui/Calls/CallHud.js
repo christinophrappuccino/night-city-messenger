@@ -26,6 +26,7 @@ import { TONE_LINE, VOICEMAIL_MAX, greetMs } from '../../utils/voicemail.js';
 import { speak, stopSpeaking } from './speech.js';
 import { VoiceRecorder, micStatus, blobToBase64, playAudio } from './recorder.js';
 import { currentPlace, applyPlace, clampPlace, savePlace } from './hudPlace.js';
+import { isPlayerCharacter } from '../../utils/helpers.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const GLYPHS = '!<>-_/[]{}=+*^?#01ABCDEFXZ';
@@ -890,7 +891,7 @@ export class CallHud {
   _voicemailNotice(vm) {
     const to = vm.to || {};
     const actor = to.actorId ? game.actors?.get(to.actorId) : null;
-    const mine = game.user.isGM ? !actor?.hasPlayerOwner : !!actor?.isOwner;
+    const mine = game.user.isGM ? !isPlayerCharacter(actor) : !!actor?.isOwner;
     if (!mine) return;
     // a name only when the caller is in this character's contacts (the GM sees everyone)
     let name = vm.from?.name || vm.from?.number || 'Unknown';

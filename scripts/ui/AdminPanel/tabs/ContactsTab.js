@@ -22,7 +22,7 @@
 import { ncmNotify, escapeHtml } from '../../../utils/notify.js';
 import { proposeFor, readNumber, officeNames } from './phoneNumbersView.js';
 import { MODULE_ID } from '../../../utils/constants.js';
-import { log, getPlayerCharacters, hiddenCharacterIds, isPersonActor, getSetting } from '../../../utils/helpers.js';
+import { log, getPlayerCharacters, hiddenCharacterIds, isPersonActor, getSetting, isPlayerCharacter, playerOwnersOf } from '../../../utils/helpers.js';
 import { MessageRepository } from '../../../data/MessageRepository.js';
 import { BaseTab } from '../BaseTab.js';
 import { adminDialog, adminConfirm, adminPrompt, adminWait } from '../../../utils/adminTheme.js';
@@ -297,8 +297,8 @@ export class ContactsTab extends BaseTab {
   _pcs() {
     return getPlayerCharacters().map((pc) => {
       const actor = pc.actor || game.actors?.get(pc.actorId);
-      const user = (game.users ?? []).find((u) => !u.isGM && u.character?.id === pc.actorId)
-        || (game.users ?? []).find((u) => !u.isGM && actor?.testUserPermission?.(u, 'OWNER'));
+      const owners = playerOwnersOf(actor);
+      const user = owners.find((u) => u.character?.id === pc.actorId) || owners[0];
       const color = user?.color?.css || (user?.color ? String(user.color) : '') || 'var(--ncm-secondary)';
       let list = [];
       try { list = actor?.getFlag?.(FLAG, 'contacts') ?? []; } catch { list = []; }
@@ -318,7 +318,7 @@ export class ContactsTab extends BaseTab {
 
   /** Is this contact a player's character (linked to a player-owned actor)? Those live in the Players view. */
   _isPcContact(c) {
-    return !!(c?.actorId && game.actors?.get(c.actorId)?.hasPlayerOwner);
+    return !!(c?.actorId && isPlayerCharacter(game.actors?.get(c.actorId)));
   }
 
   _portraitOf(all, c) {
@@ -360,7 +360,7 @@ export class ContactsTab extends BaseTab {
       const box = MessageRepository.identifyInbox(j);
       if (!box) continue;
       const ownerActor = box.isContact ? null : game.actors?.get(box.ownerId);
-      if (ownerActor?.hasPlayerOwner) {
+      if (isPlayerCharacter(ownerActor)) {
         let unread = 0, lastTs = '';
         for (const p of j.pages ?? []) {
           const f = p.flags?.[FLAG] || {};
@@ -390,7 +390,7 @@ export class ContactsTab extends BaseTab {
           withActor: sent ? (f.toActorId || '') : (f.fromActorId || ''), unread: !sent && !f.status?.read && !f.status?.spam,
           // the switchboard reads these: which identity, the page to reply to, the other side's address
           ident: who.id, journalId: j.id, pageId: p.id, spam: !!f.status?.spam, withEmail: sent ? (f.to || '') : (f.from || '') });
-        if (!sent && !f.status?.spam && !f.status?.read && fromActor?.hasPlayerOwner) {
+        if (!sent && !f.status?.spam && !f.status?.read && isPlayerCharacter(fromActor)) {
           row.waiting++;
           if (!row.latest || ts > row.latest.ts) row.latest = { ts, journalId: j.id, pageId: p.id, inboxId: box.ownerId, isContact: !!box.isContact };
         }
@@ -769,7 +769,7 @@ export class ContactsTab extends BaseTab {
         rows.push({
           ts: Date.parse(r.ts) || 0, sent: !!r.sent, ident: groupIds.has(r.ident) ? r.ident : x.id,
           key: r.withActor || `e:${email}`, name: actor?.name || mc?.name || r.who || email,
-          actorId: r.withActor || mc?.actorId || '', isPc: !!actor?.hasPlayerOwner, hueKey: roleOf(actor, mc),
+          actorId: r.withActor || mc?.actorId || '', isPc: !!isPlayerCharacter(actor), hueKey: roleOf(actor, mc),
           subject: r.subject, journalId: r.journalId, pageId: r.pageId, messageId: r.messageId, inboxId: r.inboxId,
           spam: !!r.spam, email: r.withEmail || '',
         });
@@ -1745,7 +1745,7 @@ export class ContactsTab extends BaseTab {
     const pick = await showNamePicker({
       title: 'Link a character',
       hint: "Mail to this contact lands in that character's inbox, and it takes the character's portrait when it has none.",
-      entries: documentEntries((game.actors?.contents ?? []).filter(isPersonActor), { note: (a) => (a.hasPlayerOwner ? 'player' : a.type) }),
+      entries: documentEntries((game.actors?.contents ?? []).filter(isPersonActor), { note: (a) => (isPlayerCharacter(a) ? 'player' : a.type) }),
       allowNone: '— None —', selected: this._draft?.actorId || '', placeholder: 'search actors or folders…',
     });
     if (!pick) return;
@@ -2047,7 +2047,7 @@ export class ContactsTab extends BaseTab {
     const oldEmail = actor.getFlag?.(FLAG, 'email') || '';
     const all = this.masterContactService.getAll();
     const aliases = identitiesOf(all, actorId).map((x, i) => ({ name: x.name, email: x.email || '', main: i === 0 }));
-    const playedBy = (game.users ?? []).filter(u => !u.isGM && actor.testUserPermission?.(u, 'OWNER')).map(u => u.name);
+    const playedBy = playerOwnersOf(actor).map(u => u.name);
     const content = playerEditHtml({ name: actor.name, email: oldEmail, img: actor.img || '', playedBy, aliases });
     let addAlias = false;
     const picked = await new Promise((resolve) => {

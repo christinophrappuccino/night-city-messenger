@@ -18,7 +18,7 @@
 
 import { ncmNotify } from '../utils/notify.js';
 import { MODULE_ID, SOCKET_OPS, EVENTS } from '../utils/constants.js';
-import { log, isGM, isPrimaryGM, netVerbFor, whisperCardHtml, userOwnsActor, getSetting } from '../utils/helpers.js';
+import { log, isGM, isPrimaryGM, netVerbFor, whisperCardHtml, userOwnsActor, getSetting, playerOwnersOf } from '../utils/helpers.js';
 import { userCanReachItem } from '../utils/shardAccess.js';
 import { serialize } from '../utils/serialize.js';
 import { isFeatureOn } from '../utils/features.js';
@@ -286,7 +286,7 @@ export class TraceService {
         }), whisper: gmIds,
       });
       if (tellPlayer && reason && actor) {
-        const owners = game.users?.filter(u => !u.isGM && actor.testUserPermission?.(u, 'OWNER')).map(u => u.id) ?? [];
+        const owners = playerOwnersOf(actor).map(u => u.id);
         if (owners.length) ChatMessage.create({
           content: whisperCardHtml({ tone: 'warn', icon: 'fa-satellite-dish', title: 'Signal', lines: [`<i>${esc(reason)}</i>`] }),
           whisper: owners,
@@ -338,7 +338,7 @@ export class TraceService {
       }), whisper: gmIds,
     });
     if (tellPlayer && a) {
-      const owners = game.users?.filter(u => !u.isGM && a.testUserPermission?.(u, 'OWNER')).map(u => u.id) ?? [];
+      const owners = playerOwnersOf(a).map(u => u.id);
       const warn = (playerWarning || '').trim() || `${src} is closing in — you feel the heat. A trace is running.`;
       if (owners.length) ChatMessage.create({
         content: whisperCardHtml({
@@ -373,7 +373,7 @@ export class TraceService {
       });
       if (c.tellPlayer) {
         const a = c.actorId ? game.actors?.get(c.actorId) : null;
-        const owners = a ? (game.users?.filter(u => !u.isGM && a.testUserPermission?.(u, 'OWNER')).map(u => u.id) ?? []) : [];
+        const owners = a ? playerOwnersOf(a).map(u => u.id) : [];
         if (owners.length) ChatMessage.create({
           content: whisperCardHtml({ tone: 'danger', icon: 'fa-crosshairs', title: 'Traced', lines: [`<b>${esc(src)} found you. The trace completed.</b>`] }),
           whisper: owners,

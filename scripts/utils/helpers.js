@@ -211,7 +211,7 @@ export function getPlayerCharacters({ includeHidden = false } = {}) {
   const out = [];
   const seen = new Set(includeHidden ? [] : hiddenCharacterIds());
   for (const user of game.users ?? []) {
-    if (user.isGM || !user.character) continue;
+    if ((user.isGM && !isAssistantGM(user)) || !user.character) continue;
     const actor = user.character;
     if (seen.has(actor.id) || !isPersonActor(actor)) continue;
     seen.add(actor.id);
@@ -220,11 +220,90 @@ export function getPlayerCharacters({ includeHidden = false } = {}) {
   for (const actor of game.actors ?? []) {
     if (seen.has(actor.id) || !actor.hasPlayerOwner) continue;
     if (!isPersonActor(actor)) continue;
-    const owner = (game.users ?? []).find(u => !u.isGM && actor.testUserPermission?.(u, 'OWNER'));
+    const owner = playerOwnersOf(actor)[0];
     seen.add(actor.id);
     out.push({ actorId: actor.id, actorName: actor.name, playerName: owner?.name || 'Player', actor, assigned: false });
   }
+  // the extra characters the GM marked as an Assistant GM's (Admin → Tools)
+  for (const [actorId, userId] of Object.entries(assistantCharacterMap())) {
+    const actor = game.actors?.get?.(actorId), user = allUsers().find((u) => u.id === userId);
+    if (!actor || !isAssistantGM(user) || seen.has(actor.id) || !isPersonActor(actor)) continue;
+    seen.add(actor.id);
+    out.push({ actorId: actor.id, actorName: actor.name, playerName: user.name, actor, assigned: false });
+  }
   return out;
+}
+
+/** Every user, from a Foundry Collection, an array or a Map-like mock. @returns {User[]} */
+function allUsers() {
+  const u = globalThis.game?.users;
+  if (!u) return [];
+  if (Array.isArray(u)) return u;
+  if (Array.isArray(u.contents)) return u.contents;
+  if (typeof u.values === 'function') return [...u.values()];
+  return [];
+}
+
+/**
+ * An Assistant GM: a GM to Foundry, but often someone who also plays a character
+ * (Discord 2026-12-18: "a lot of my assistants are still players").
+ * @param {User} user
+ * @returns {boolean}
+ */
+export function isAssistantGM(user) {
+  return !!user && user.role === (globalThis.CONST?.USER_ROLES?.ASSISTANT ?? 3);
+}
+
+/**
+ * The extra characters the GM marked as played by an Assistant GM (Admin → Tools →
+ * Assistant GM Characters), as `{ actorId: userId }`. The assigned character is not
+ * in it: that one always counts.
+ * @returns {Record<string, string>}
+ */
+export function assistantCharacterMap() {
+  try {
+    const m = game.settings?.get(MODULE_ID, 'assistantCharacters');
+    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  } catch { return {}; } // setting not registered yet
+}
+
+/** Does this Assistant GM play this actor: their assigned character, or one the GM marked as theirs? */
+function assistantPlays(user, actor, map = assistantCharacterMap()) {
+  return isAssistantGM(user) && (user.character?.id === actor.id || map[actor.id] === user.id);
+}
+
+/**
+ * The users who PLAY this actor: every non-GM user who owns it, plus an Assistant
+ * GM who plays it. Foundry's own `hasPlayerOwner` skips every GM, and an Assistant
+ * GM tests as owner of every actor, so ownership can't say which actor is theirs:
+ * their assigned character (User Configuration → Character) counts, and so does any
+ * actor the GM marked as theirs in Admin → Tools. An actor an Assistant GM merely
+ * created stays an NPC.
+ * @param {Actor} actor
+ * @returns {User[]}
+ */
+export function playerOwnersOf(actor) {
+  if (!actor) return [];
+  const out = [], map = assistantCharacterMap();
+  for (const u of allUsers()) {
+    if (!u.isGM) { if (actor.testUserPermission?.(u, 'OWNER')) out.push(u); }
+    else if (assistantPlays(u, actor, map)) out.push(u);
+  }
+  return out;
+}
+
+/**
+ * Is this actor a player's character? The ONE test: use it, never
+ * `actor.hasPlayerOwner` (test-player-owner fails on a direct read), so an
+ * Assistant GM's characters count as player characters everywhere.
+ * @param {Actor} actor
+ * @returns {boolean}
+ */
+export function isPlayerCharacter(actor) {
+  if (!actor) return false;
+  if (actor.hasPlayerOwner) return true;
+  const map = assistantCharacterMap();
+  return allUsers().some((u) => assistantPlays(u, actor, map));
 }
 
 /**

@@ -126,6 +126,8 @@ Tools → **Time Settings** (or **Time Source** in Module Settings) controls wha
 
 That's it. Tell your players to click **Open Inbox**. The module walks them through the rest.
 
+Tip: An Assistant GM who also plays needs their character assigned to them (Configure Players → their user → Character). Foundry counts an Assistant GM as a GM, so an unassigned character reads as an NPC. If they play more than one, tick the others in Tools → **Assistant GM Characters**.
+
 ---
 
 ## Part 2 — Players: your Agent

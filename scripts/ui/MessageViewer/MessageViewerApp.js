@@ -47,7 +47,7 @@ import { pickSenderChoice } from '../../utils/identities.js';
 import { openGuide } from '../../utils/guides.js';
 import { getThreadMessages } from '../../utils/threading.js';
 import { cleanHtml } from '../../utils/richText.js';
-import { formatCyberDate, resolveMediaEmbed, resolveAnonSender, resolveAnonRecipient, resolveDisplayName, resolveDisplayPortrait, directoryEntryFor, canEncode as canEncodeShard, chatCardTime, isHiddenCharacter, isSelectableCharacter, getSetting, log } from '../../utils/helpers.js';
+import { formatCyberDate, resolveMediaEmbed, resolveAnonSender, resolveAnonRecipient, resolveDisplayName, resolveDisplayPortrait, directoryEntryFor, canEncode as canEncodeShard, chatCardTime, isHiddenCharacter, isSelectableCharacter, getSetting, log, isPlayerCharacter, isAssistantGM } from '../../utils/helpers.js';
 import { adjustWealth } from '../../utils/wealth.js';
 import { roleItems, roleRank } from '../../utils/cpr.js';
 import { saveRefusal } from '../../rules/shardCopy.js';
@@ -5228,7 +5228,7 @@ export class MessageViewerApp extends BaseApplication {
     // Collect actors this user owns
     for (const actor of game.actors) {
       if (!isSelectableCharacter(actor)) continue;
-      const isOwner = actor.isOwner && actor.hasPlayerOwner;
+      const isOwner = actor.isOwner && isPlayerCharacter(actor);
       const isGMAll = currentUser.isGM; // GM can see all
       if (!isOwner && !isGMAll) continue;
       // Skip actors without emails (non-messenger actors)
@@ -5277,7 +5277,7 @@ export class MessageViewerApp extends BaseApplication {
     if (game.user.isGM) {
       // GMs see all player characters
       for (const user of game.users) {
-        if (user.isGM || !user.character || isHiddenCharacter(user.character.id)) continue;
+        if ((user.isGM && !isAssistantGM(user)) || !user.character || isHiddenCharacter(user.character.id)) continue;
         const actor = user.character;
         if (!seenIds.has(actor.id)) {
           seenIds.add(actor.id);

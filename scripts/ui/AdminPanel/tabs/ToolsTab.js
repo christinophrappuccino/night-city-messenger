@@ -12,7 +12,7 @@ import { ncmNotify, escapeHtml } from '../../../utils/notify.js';
 import { isIn, titleFor } from '../../../utils/conversations.js';
 import { MODULE_ID, SOCKET_OPS } from '../../../utils/constants.js';
 import { refreshNcmWindows } from '../../../utils/forceRefresh.js';
-import { log, formatCyberDate, getPlayerCharacters, hiddenCharacterIds, getSetting } from '../../../utils/helpers.js';
+import { log, formatCyberDate, getPlayerCharacters, hiddenCharacterIds, getSetting, isPlayerCharacter, isPersonActor, isAssistantGM, assistantCharacterMap, playerOwnersOf } from '../../../utils/helpers.js';
 import { BaseTab } from '../BaseTab.js';
 import { MessageRepository } from '../../../data/MessageRepository.js';
 import { resolveMember, worldAdapter } from '../../../utils/participants.js';
@@ -48,6 +48,7 @@ export class ToolsTab extends BaseTab {
       adminThemePresets: ToolsTab.ADMIN_PRESETS.map(p => ({ ...p, active: p.key === current })),
       adminTextScales: ToolsTab.ADMIN_TEXT_SCALES.map(v => ({ value: v, label: `${v}%`, active: v === scale })),
       hiddenCharacterCount: hiddenCharacterIds().size,
+      assistantCharacterCount: Object.keys(assistantCharacterMap()).filter((id) => game.actors?.get?.(id)).length,
     };
   }
 
@@ -475,6 +476,66 @@ export class ToolsTab extends BaseTab {
 
   /** The Sound board: every NCM sound, where it plays, and the GM's own file for it (volume lives per player in Themes → Effects). */
   /**
+   * Pick the characters an Assistant GM plays besides the one assigned to them
+   * (Discord 2026-12-18). Foundry can't tell: an Assistant GM owns every actor, and
+   * owns whatever they created. Ticked actors count as that user's player
+   * characters everywhere (helpers.js playerOwnersOf / isPlayerCharacter).
+   */
+  async onManageAssistantCharacters() {
+    const assistants = (game.users?.contents ?? [...(game.users ?? [])]).filter(isAssistantGM);
+    if (!assistants.length) {
+      ncmNotify.info('No user has the Assistant GM role. Set one in Configure Players first.');
+      return;
+    }
+    const map = assistantCharacterMap();
+    const countFor = (u) => Object.values(map).filter((id) => id === u.id).length + (u.character ? 1 : 0);
+    let user = assistants[0];
+    if (assistants.length > 1) {
+      user = await showNamePicker({
+        title: 'Assistant GM characters',
+        hint: 'Whose characters?',
+        entries: assistants.map((u) => ({ id: u.id, name: u.name, img: u.avatar || '', sub: `${countFor(u)} character${countFor(u) === 1 ? '' : 's'}` })),
+        placeholder: 'Search users…',
+      });
+      if (!user) return;
+      user = assistants.find((u) => u.id === user.id);
+      if (!user) return;
+    }
+    // Every person actor no regular player owns and no Assistant GM has assigned.
+    const assigned = new Map(assistants.filter((u) => u.character).map((u) => [u.character.id, u]));
+    const typeLabel = (t) => (t === 'character' ? 'Characters' : `${String(t || 'other').charAt(0).toUpperCase()}${String(t || 'other').slice(1)}s`);
+    const entries = (game.actors?.contents ?? [...(game.actors ?? [])])
+      .filter((a) => isPersonActor(a) && !playerOwnersOf(a).some((u) => !u.isGM) && !assigned.has(a.id))
+      .sort((a, b) => (a.type === 'character' ? 0 : 1) - (b.type === 'character' ? 0 : 1) || a.name.localeCompare(b.name))
+      .map((a) => {
+        const other = map[a.id] && map[a.id] !== user.id ? game.users?.get?.(map[a.id]) : null;
+        return { id: a.id, name: a.name, img: a.img || '', group: typeLabel(a.type), sub: other ? `played by ${other.name} — ticking moves it to ${user.name}` : '' };
+      });
+    const own = user.character;
+    const picks = await showNamePicker({
+      title: `${user.name}'s characters`,
+      hint: `${own ? `${own.name}, assigned to ${user.name} in User Configuration, always counts. ` : ''}Tick any other character ${user.name} plays: it counts as a player character in contacts, sharing, broadcasts, calls and trace alerts.`,
+      entries,
+      multi: true,
+      preselected: entries.filter((e) => map[e.id] === user.id).map((e) => e.id),
+      doneLabel: 'Save',
+      placeholder: 'Search actors…',
+      emptyText: 'No unowned actors in this world',
+    });
+    if (!picks) return;
+    const next = {};
+    for (const [actorId, userId] of Object.entries(map)) {
+      if (userId === user.id || !game.actors?.get?.(actorId)) continue; // this user's list is rebuilt below; deleted actors drop out
+      next[actorId] = userId;
+    }
+    for (const p of picks) next[p.id] = user.id;
+    await game.settings.set(MODULE_ID, 'assistantCharacters', next);
+    const n = picks.length;
+    ncmNotify.info(`${user.name} plays ${n ? `${n} more character${n === 1 ? '' : 's'}` : 'no characters'}${own ? ` besides ${own.name}` : ''}.`);
+    this.render(true);
+  }
+
+  /**
    * Pick the actors to leave out of every character list: the vehicles, drones and
    * spare bodies a player owns that aren't people. There's no actor type to detect
    * them by, so the GM names them. Their mail and contacts are untouched.
@@ -723,7 +784,7 @@ export class ToolsTab extends BaseTab {
         name: a.name,
         type: a.type,
         email: a.getFlag?.(MODULE_ID, 'email') || '',
-        hasPlayerOwner: !!a.hasPlayerOwner,
+        hasPlayerOwner: !!isPlayerCharacter(a),
       }));
     const contacts = (this.masterContactService?.getAll?.() ?? [])
       .map(c => ({ id: c.id, name: c.name, email: c.email || '', actorId: c.actorId || null }));
@@ -1212,7 +1273,7 @@ export class ToolsTab extends BaseTab {
     // Empty inboxes: a separate, opt-in list — never removed unless the box is ticked.
     let emptyBlock = '';
     if (found.emptyInboxes.length) {
-      const owner = (o) => { const a = o.isContact ? null : game.actors?.get(o.ownerId); return a ? (a.hasPlayerOwner ? 'player character' : a.type) : 'contact'; };
+      const owner = (o) => { const a = o.isContact ? null : game.actors?.get(o.ownerId); return a ? (isPlayerCharacter(a) ? 'player character' : a.type) : 'contact'; };
       emptyBlock = `<hr><p><strong>${found.emptyInboxes.length}</strong> empty inbox journal(s) — no mail, no call logs. Most were made by an older version's unread badge. An inbox comes back by itself with its first mail.</p><ul>`
         + found.emptyInboxes.map((o) => li(`${escapeHtml(o.journal.name)} <em>(${escapeHtml(owner(o))})</em>`)).join('') + '</ul>'
         + '<label style="display:flex;gap:6px;align-items:center;text-transform:none;font-weight:400;cursor:pointer"><input type="checkbox" name="ncm-orphan-empty"> Delete these empty inboxes too</label>';

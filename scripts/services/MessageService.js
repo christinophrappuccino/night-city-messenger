@@ -10,7 +10,7 @@
 import { ncmNotify, escapeHtml } from '../utils/notify.js';
 import { MODULE_ID, EVENTS, SOCKET_OPS } from '../utils/constants.js';
 import { DataValidator } from '../data/DataValidator.js';
-import { log, htmlToPreview, isPrimaryGM, ANON_MASKED_EMAIL, ANON_DEFAULT_ALIAS, resolveDisplayName, resolveDisplayPortrait, directoryEntryFor, chatCardTime, userOwnsActor, getSetting } from '../utils/helpers.js';
+import { log, htmlToPreview, isPrimaryGM, ANON_MASKED_EMAIL, ANON_DEFAULT_ALIAS, resolveDisplayName, resolveDisplayPortrait, directoryEntryFor, chatCardTime, userOwnsActor, getSetting, isPlayerCharacter } from '../utils/helpers.js';
 import { awaitGmResult, settleGmRequest } from '../utils/gmRequest.js';
 import { adjustWealth } from '../utils/wealth.js';
 import { makeMember, dedupeMembers, othersFor, selfKeys, normalizeEmail } from '../utils/participants.js';
@@ -370,7 +370,7 @@ export class MessageService {
     // registered flag still holds an address from before the move. NPCs only —
     // a player character's address is the player's own Email Setup choice.
     const starred = game.nightcity?.masterContactService?.getByActorId?.(fromActor?.id || data.fromActorId);
-    if (starred?.primaryIdentity && starred.email && !fromActor?.hasPlayerOwner) return starred.email;
+    if (starred?.primaryIdentity && starred.email && !isPlayerCharacter(fromActor)) return starred.email;
     const flagged = this._contactRepo.getActorEmail(data.fromActorId);
     if (flagged) return flagged;
     const mcs = game.nightcity?.masterContactService;
@@ -1113,11 +1113,11 @@ export class MessageService {
 
       // Sender must be a player-owned character.
       const fromActor = data.fromActorId ? game.actors.get(data.fromActorId) : null;
-      if (!fromActor?.hasPlayerOwner) return;
+      if (!isPlayerCharacter(fromActor)) return;
 
       // Recipient must be an NPC: a non-player actor, or a contact-only inbox.
       const toActor = data.toActorId ? game.actors.get(data.toActorId) : null;
-      const recipientIsNpc = toActor ? !toActor.hasPlayerOwner : true;
+      const recipientIsNpc = toActor ? !isPlayerCharacter(toActor) : true;
       if (!recipientIsNpc) return;
 
       const recipientInboxId = data._recipientInboxId || data.toActorId || data.toContactId;
@@ -1171,7 +1171,7 @@ export class MessageService {
 
     // Only normal inbound mail to a player-owned actor (players check Spam).
     const toActor = data.toActorId ? game.actors.get(data.toActorId) : null;
-    if (!toActor?.hasPlayerOwner) return bail('recipient is not a player-owned actor');
+    if (!isPlayerCharacter(toActor)) return bail('recipient is not a player-owned actor');
     if (data.status?.sent || data.status?.spam) return bail('already sent/spam');
     if (data.isBroadcast || data.type === 'broadcast') return bail('broadcast');
     // Anonymous mail is a deliberate GM action — never auto-route it to Spam
@@ -1182,7 +1182,7 @@ export class MessageService {
     const fromActor = data.fromActorId ? game.actors.get(data.fromActorId) : null;
     let excludePlayers = true;
     excludePlayers = getSetting('spamUnknownSenderExcludePlayers', true);
-    if (excludePlayers && fromActor?.hasPlayerOwner) return bail('sender is a player character (excludePlayers on)');
+    if (excludePlayers && isPlayerCharacter(fromActor)) return bail('sender is a player character (excludePlayers on)');
 
     // If the recipient has already added this sender, never filter.
     if (await this._isSenderInRecipientContacts(data.toActorId, data)) return bail('sender already in recipient contacts');
@@ -1230,7 +1230,7 @@ export class MessageService {
    */
   async _autoRegisterNpcSender(data, fromActor) {
     try {
-      if (!game.user?.isGM || !fromActor || fromActor.hasPlayerOwner) return null;
+      if (!game.user?.isGM || !fromActor || isPlayerCharacter(fromActor)) return null;
       if (game.settings.get(MODULE_ID, 'autoRegisterNpcSenders') === false) return null;
       const mcs = game.nightcity?.masterContactService;
       if (!mcs?.addContact) return null;

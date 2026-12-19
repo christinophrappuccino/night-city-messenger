@@ -153,7 +153,7 @@ ok(/terminalSend\.impersonating/.test(read('templates/message-composer/message-c
   ok(mtSrc.includes("viaByBase.set(e.messageId.slice(0, -5), e.sentVia)") && mtSrc.includes("if (!e.sentVia && viaByBase.has(e.messageId)) e.sentVia = viaByBase.get(e.messageId)"), "GM feed lends the sent copy's sentVia to the matching RECEIVED row"); }
 
 { const mtSrc = read('scripts/ui/AdminPanel/tabs/MessagesTab.js');
-  ok(mtSrc.includes('const viaByBase = this._sentViaIndex();') && mtSrc.includes('!!fromActor?.hasPlayerOwner || !!via?.impersonated') && mtSrc.includes('sentVia: via,'), 'NPC Inbox: impersonations count as player mail and carry the note');
+  ok(mtSrc.includes('const viaByBase = this._sentViaIndex();') && mtSrc.includes('!!isPlayerCharacter(fromActor) || !!via?.impersonated') && mtSrc.includes('sentVia: via,'), 'NPC Inbox: impersonations count as player mail and carry the note');
   ok(mtSrc.includes("senderName: fromActor?.name ||"), 'NPC Inbox: a sender with no visible character no longer throws');
   // The NPC Inbox panel became Messages → Needs a reply (2026-10-27): the conversation flags the typist and explains it.
   ok(read('templates/admin-panel/tab-messages.hbs').includes('{{#if typed}}<i class="fas fa-user-ninja ty" data-tooltip="Typed on a terminal by {{ncm-tip typedNote}}"') && mtSrc.includes('typedNote: [...new Set(waitingMsgs.filter(m => m._via?.impersonated)'), 'Needs a reply says who typed it, on which machine'); }

@@ -12,6 +12,7 @@ patch = fixes, minor = new features, major = breaking changes.
 ### Fixed
 - **Item source book and page on Cyberpunk RED 0.93.** The system now keeps a list of sources; the shard settings window reads and writes the first one (on 0.92 it writes the single field, as before).
 - **Shards on a character sheet on Foundry v13** had no chip badge and no Convert button. Cyberpunk RED 0.93's sheets are forms, and NCM looked for the inventory rows in the wrong element.
+- **An Assistant GM's character counted as an NPC.** It dropped out of contacts, sharing, broadcasts and the GM's character list, and calls and trace alerts for it went to nobody. An Assistant GM's character now counts as a player character, as long as it is assigned to them (User Configuration → Character). Characters an Assistant GM only created stay NPCs. For an Assistant GM who plays more than one character, mark the others in Admin → Tools → Assistant GM Characters.
 
 ## [2.5.3] — 2026-12-12
 

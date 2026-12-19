@@ -31,6 +31,7 @@ import {
   log, formatCyberDate, getPlayerCharacters, isPersonActor, resolveDisplayPortrait, resolveDisplayName,
   ANON_DEFAULT_ALIAS, ANON_MASKED_EMAIL,
   getSetting,
+  isPlayerCharacter, isAssistantGM,
 } from '../../../utils/helpers.js';
 import { getInitials } from '../../../utils/designHelpers.js';
 import { MessageRepository } from '../../../data/MessageRepository.js';
@@ -53,7 +54,7 @@ import {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const imgOk = (src) => (src && !String(src).includes('mystery-man') ? src : '');
-const isPlayerActor = (id) => !!(id && game.actors?.get(id)?.hasPlayerOwner);
+const isPlayerActor = (id) => !!(id && isPlayerCharacter(game.actors?.get(id)));
 
 /** Flag pills on a mail row / in the reading pane: [key, label, icon, tone]. */
 const FLAG_LOOK = {
@@ -452,7 +453,7 @@ export class MessagesTab extends BaseTab {
       isSoon: diffMs < 5 * 60 * 1000,
       deliveryDate: entry.deliveryTime ? formatCyberDate(entry.deliveryTime) : '',
       priority,
-      fromColor: game.actors?.get(d.fromActorId)?.hasPlayerOwner ? 'var(--ncm-secondary)' : (priority === 'critical' ? 'var(--ncm-danger)' : 'var(--ncm-accent)'),
+      fromColor: isPlayerCharacter(game.actors?.get(d.fromActorId)) ? 'var(--ncm-secondary)' : (priority === 'critical' ? 'var(--ncm-danger)' : 'var(--ncm-accent)'),
     };
   }
 
@@ -484,7 +485,7 @@ export class MessagesTab extends BaseTab {
       const actor = who.isContact ? null : game.actors?.get(who.ownerId);
       const contact = who.isContact ? mcs?.getContact?.(who.ownerId) : null;
       const linked = contact?.actorId ? game.actors?.get(contact.actorId) : null;
-      const isPlayer = !!(actor?.hasPlayerOwner || linked?.hasPlayerOwner);
+      const isPlayer = !!(isPlayerCharacter(actor) || isPlayerCharacter(linked));
       const orphan = who.isContact ? !contact : !actor;
       const msgs = [];
       for (const page of journal.pages ?? []) {
@@ -812,13 +813,13 @@ export class MessagesTab extends BaseTab {
       items.push({ id: `a:${pc.actorId}`, name: pc.actorName, group: 'Players’ characters', icon: 'fa-user', img: imgOk(pc.actor?.img) || undefined, meta: pc.playerName || '', count: counts.get(`a:${pc.actorId}`) || 0 });
     }
     for (const c of all) {
-      if (c.actorId && game.actors?.get(c.actorId)?.hasPlayerOwner) continue;
+      if (c.actorId && isPlayerCharacter(game.actors?.get(c.actorId))) continue;
       const role = identityRole(all, c);
       items.push({ id: `c:${c.id}`, name: c.name, group: 'NPCs & aliases', icon: role?.isAlias ? 'fa-masks-theater' : 'fa-user-tie', meta: role?.isAlias ? `alias of ${role.primary.name}` : (c.email || ''), img: imgOk(resolveDisplayPortrait({ contactId: c.id })) || undefined, count: counts.get(`c:${c.id}`) || 0 });
       if (c.actorId) seen.add(c.actorId);
     }
     for (const a of game.actors ?? []) {
-      if (a.hasPlayerOwner || seen.has(a.id) || !isPersonActor(a) || !a.getFlag?.(MODULE_ID, 'email')) continue;
+      if (isPlayerCharacter(a) || seen.has(a.id) || !isPersonActor(a) || !a.getFlag?.(MODULE_ID, 'email')) continue;
       items.push({ id: `a:${a.id}`, name: a.name, group: 'NPCs & aliases', icon: 'fa-user-tie', meta: a.getFlag(MODULE_ID, 'email'), img: imgOk(a.img) || undefined, count: counts.get(`a:${a.id}`) || 0 });
     }
     for (const gr of game.nightcity?.contactGroupService?.getMasterGroups?.() || []) {
@@ -880,7 +881,7 @@ export class MessagesTab extends BaseTab {
         const ownerId = inbox.ownerId;
         const ownerActor = isContactInbox ? null : game.actors?.get(ownerId);
         const ownerContact = isContactInbox ? this.masterContactService?.getContact?.(ownerId) : null;
-        const ownerIsPlayer = !!(ownerActor?.hasPlayerOwner || (ownerContact?.actorId && game.actors?.get(ownerContact.actorId)?.hasPlayerOwner));
+        const ownerIsPlayer = !!(isPlayerCharacter(ownerActor) || (ownerContact?.actorId && isPlayerCharacter(game.actors?.get(ownerContact.actorId))));
 
         for (const page of journal.pages ?? []) {
           const flags = page.flags?.['night-city-messenger'];
@@ -1511,8 +1512,9 @@ export class MessagesTab extends BaseTab {
   /** The players behind a character: names + whether any is connected. */
   _playersOf(actorId) {
     const actor = actorId ? game.actors?.get(actorId) : null;
-    if (!actor?.hasPlayerOwner) return { isPlayer: false, names: '', online: false, userIds: [] };
-    const users = (game.users || []).filter(u => !u.isGM && (u.character?.id === actorId || Number(actor.ownership?.[u.id]) >= 3));
+    if (!isPlayerCharacter(actor)) return { isPlayer: false, names: '', online: false, userIds: [] };
+    const users = (game.users || []).filter(u => (u.character?.id === actorId && (!u.isGM || isAssistantGM(u)))
+      || (!u.isGM && Number(actor.ownership?.[u.id]) >= 3));
     return { isPlayer: true, names: users.map(u => u.name).join(', '), online: users.some(u => u.active), userIds: users.map(u => u.id) };
   }
 
@@ -2569,7 +2571,7 @@ export class MessagesTab extends BaseTab {
       if (!c.email) continue;
       if (c.actorId) {
         const actor = game.actors?.get(c.actorId);
-        if (actor?.hasPlayerOwner) continue;
+        if (isPlayerCharacter(actor)) continue;
       }
       // One chip per CONTACT: an NPC with an alias gets a chip for each
       // identity (it used to show only whichever came first in the directory).
@@ -2596,7 +2598,7 @@ export class MessagesTab extends BaseTab {
 
     // ── Pass 2: NPC actors with emails NOT already in master contacts ──
     for (const actor of game.actors ?? []) {
-      if (actor.hasPlayerOwner || !isPersonActor(actor)) continue;
+      if (isPlayerCharacter(actor) || !isPersonActor(actor)) continue;
       if (seenIds.has(actor.id)) continue;
       const email = actor.getFlag(MODULE_ID, 'email');
       if (!email) continue;
@@ -2676,9 +2678,9 @@ export class MessagesTab extends BaseTab {
       const inbox = MessageRepository.identifyInbox(journal);
       if (!inbox) continue;
       const ownerActor = inbox.isContact ? null : game.actors?.get(inbox.ownerId);
-      if (ownerActor?.hasPlayerOwner) continue;
+      if (isPlayerCharacter(ownerActor)) continue;
       const contact = inbox.isContact ? this.masterContactService?.getContact(inbox.ownerId) : null;
-      if (contact?.actorId && game.actors?.get(contact.actorId)?.hasPlayerOwner) continue;
+      if (contact?.actorId && isPlayerCharacter(game.actors?.get(contact.actorId))) continue;
       for (const page of journal.pages ?? []) {
         const flags = page.flags?.['night-city-messenger'];
         if (!flags) continue;
@@ -2686,7 +2688,7 @@ export class MessagesTab extends BaseTab {
         if (msgId.endsWith('-sent') || flags.status?.deleted) continue;
         const fromActor = flags.fromActorId ? game.actors?.get(flags.fromActorId) : null;
         const via = viaByBase.get(msgId) || null;
-        const fromPlayer = !!fromActor?.hasPlayerOwner || !!via?.impersonated;
+        const fromPlayer = !!isPlayerCharacter(fromActor) || !!via?.impersonated;
         if (!fromPlayer && !this._npcInboxIncludeGm) continue;
         let g = groups.get(inbox.ownerId);
         if (!g) { g = { npcId: inbox.ownerId, npcName: ownerActor?.name || contact?.name || 'NPC', unreadCount: 0, totalCount: 0, messages: [] }; groups.set(inbox.ownerId, g); }
@@ -2795,7 +2797,7 @@ export class MessagesTab extends BaseTab {
         if (!f.status?.read && !String(f.messageId).endsWith('-sent') && !f.status?.deleted) unread++;
       }
       const name = actor?.name || contact?.name || journal.name;
-      entries.push({ id: inbox.ownerId, name, img: imgOk(actor?.img || contact?.portrait) || 'icons/svg/mystery-man.svg', sub: `${total} message${total !== 1 ? 's' : ''}${unread ? ` · ${unread} unread` : ''}`, group: actor?.hasPlayerOwner ? 'Players’ characters' : 'NPCs & contacts' });
+      entries.push({ id: inbox.ownerId, name, img: imgOk(actor?.img || contact?.portrait) || 'icons/svg/mystery-man.svg', sub: `${total} message${total !== 1 ? 's' : ''}${unread ? ` · ${unread} unread` : ''}`, group: isPlayerCharacter(actor) ? 'Players’ characters' : 'NPCs & contacts' });
     }
     entries.sort((a, b) => a.name.localeCompare(b.name));
     showNamePicker({ title: 'View Inbox', hint: 'Open any mailbox.', entries, placeholder: 'search inboxes…' }).then((pick) => {

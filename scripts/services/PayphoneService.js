@@ -15,7 +15,7 @@
 
 import { ncmNotify, tipText } from '../utils/notify.js';
 import { MODULE_ID, EVENTS, SOCKET_OPS } from '../utils/constants.js';
-import { log, isGM, resolveOperator, getSetting } from '../utils/helpers.js';
+import { log, isGM, resolveOperator, getSetting, playerOwnersOf } from '../utils/helpers.js';
 import { sanitizePayphone, sanitizePayphones, sanitizeSavedStyles, sanitizeLook, lookFromStyle, placeLabel, payphoneLine, inReach, bystanders, speakerOn } from '../utils/payphones.js';
 import { normaliseNumber } from '../utils/phoneNumbering.js';
 import { isFeatureOn } from '../utils/features.js';
@@ -159,7 +159,7 @@ export class PayphoneService {
       if (t.hidden || !t.actor) continue;
       const g = scene.grid?.size || 100;
       const x = t.x + ((t.width || 1) * g) / 2, y = t.y + ((t.height || 1) * g) / 2;
-      for (const u of game.users) if (!u.isGM && u.active && t.actor.testUserPermission?.(u, 'OWNER')) out.push({ userId: u.id, x, y });
+      for (const u of playerOwnersOf(t.actor)) if (u.active) out.push({ userId: u.id, x, y });
     }
     return out;
   }

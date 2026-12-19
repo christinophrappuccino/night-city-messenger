@@ -12,7 +12,7 @@
 import { ncmNotify } from '../../../utils/notify.js';
 import { BaseTab } from '../BaseTab.js';
 import { MODULE_ID } from '../../../utils/constants.js';
-import { log } from '../../../utils/helpers.js';
+import { log, isPlayerCharacter } from '../../../utils/helpers.js';
 import { folderPathOf, showNamePicker } from '../../../utils/namePicker.js';
 import { themedConfirm } from '../../../utils/adminTheme.js';
 import { dialogBodyHtml } from '../../../utils/dialogBody.js';
@@ -73,7 +73,7 @@ export class AccessTab extends BaseTab {
         }
       } catch { /* a broken config still lists */ }
       const holder = item.parent?.name || '';
-      out.push({ key: `${kind}:${item.uuid}`, kind, name, subline, img: item.img, holder, playerHeld: !!item.parent?.hasPlayerOwner, found: true, itemUuid: item.uuid });
+      out.push({ key: `${kind}:${item.uuid}`, kind, name, subline, img: item.img, holder, playerHeld: !!isPlayerCharacter(item.parent), found: true, itemUuid: item.uuid });
     };
     for (const it of game.items ?? []) add(it);
     for (const a of game.actors ?? []) for (const it of a.items ?? []) add(it);

@@ -22,7 +22,7 @@
 
 import { ncmNotify } from '../utils/notify.js';
 import { MODULE_ID, EVENTS, SOCKET_OPS } from '../utils/constants.js';
-import { log, isGM, resolveOperator, resolveDisplayPortrait, whisperCardHtml, getSetting, isPrimaryGM, userOwnsActor } from '../utils/helpers.js';
+import { log, isGM, resolveOperator, resolveDisplayPortrait, whisperCardHtml, getSetting, isPrimaryGM, userOwnsActor, isPlayerCharacter, playerOwnersOf } from '../utils/helpers.js';
 import { serialize } from '../utils/serialize.js';
 import { normaliseNumber, displayNumber, parseNumber, rowOf, fullForm, freeLines, numberAt, buildNumberContext, placeRows, sanitizeRules, pickableRows, sanitizeSpecial, specialKey, specialList, specialMap, specialOutcome, writtenToLog, lineTypes, lineTypeFor, lineShown, traceFinds, officeRowOf, officeKey, sanitizeOffice, officeShowsBoard, splitExtension, placeOf } from '../utils/phoneNumbering.js';
 import { createCall, createEndedCall, transition, resolveCallee, canCall, allowedModes, defaultMode, callSeconds, formatDuration, OUTCOMES,
@@ -270,8 +270,8 @@ export class CallService {
     const aid = actorId || contact?.actorId || null;
     const actor = aid ? game.actors?.get(aid) : null;
     if (!actor && !contact) return null;
-    const player = !!actor?.hasPlayerOwner;
-    const userIds = player ? game.users.filter((u) => !u.isGM && actor.testUserPermission(u, 'OWNER')).map((u) => u.id) : [];
+    const player = !!isPlayerCharacter(actor);
+    const userIds = player ? playerOwnersOf(actor).map((u) => u.id) : [];
     return { actorId: aid, contactId: contact?.id || null, name: contact?.name || actor?.name || '', kind: player ? 'player' : 'npc', userIds };
   }
 
@@ -472,7 +472,7 @@ export class CallService {
     for (const m of members) {
       const c = m.contactId ? game.nightcity?.masterContactService?.getContact?.(m.contactId) : null;
       const actor = game.actors?.get(m.actorId || c?.actorId);
-      if (actor?.hasPlayerOwner) for (const u of game.users.filter((x) => !x.isGM && actor.testUserPermission(x, 'OWNER'))) userIds.add(u.id);
+      if (isPlayerCharacter(actor)) for (const u of playerOwnersOf(actor)) userIds.add(u.id);
       else npc = true;
     }
     return { actorId: null, contactId: null, name, kind: userIds.size ? 'player' : 'npc', userIds: [...userIds], gmMember: npc };
@@ -782,7 +782,7 @@ export class CallService {
   savedNumbers() {
     const out = new Map();
     for (const a of game.actors?.contents || []) {
-      if (!a.hasPlayerOwner) continue;
+      if (!isPlayerCharacter(a)) continue;
       const list = a.getFlag?.(MODULE_ID, 'contacts');
       if (!Array.isArray(list)) continue;
       for (const c of list) { const k = normaliseNumber(this.numberForContact(c), this.homeCode); if (k) { if (!out.has(k)) out.set(k, []); if (!out.get(k).includes(a.id)) out.get(k).push(a.id); } }
@@ -801,7 +801,7 @@ export class CallService {
     const mcs = game.nightcity?.masterContactService, master = ownerContactId ? mcs?.getContact?.(ownerContactId) : null;
     const isTheirs = (c) => (ownerContactId && c.masterContactId === ownerContactId) || (ownerActorId && c.actorId === ownerActorId) || (c.phone && normaliseNumber(c.phone, this.homeCode) === normal);
     for (const a of game.actors?.contents || []) {
-      if (!a.hasPlayerOwner || a.id === ownerActorId) continue;
+      if (!isPlayerCharacter(a) || a.id === ownerActorId) continue;
       const list = a.getFlag(MODULE_ID, 'contacts');
       const cur = Array.isArray(list) ? list : [];
       const wants = actorIds.includes(a.id);
@@ -859,7 +859,7 @@ export class CallService {
   _tellOwners(actorId, text) {
     try {
       const actor = game.actors?.get(actorId);
-      const ids = (game.users?.contents || []).filter((u) => !u.isGM && actor?.testUserPermission?.(u, 'OWNER')).map((u) => u.id);
+      const ids = playerOwnersOf(actor).map((u) => u.id);
       if (ids.length) ChatMessage.create({ content: whisperCardHtml({ tone: 'info', icon: 'fa-sim-card', title: 'Phone', lines: [text], strip: '' }), whisper: ids });
     } catch (err) { log.warn(`Calls: could not tell the player: ${err.message}`); }
   }
@@ -1708,7 +1708,7 @@ export class CallService {
       }]);
     } catch (err) { log.warn(`Calls: could not write a voicemail: ${err.message}`); return null; }
     const actor = vm.to?.actorId ? game.actors?.get(vm.to.actorId) : null;
-    const owners = shared.length ? (this.line(vm.to.number)?.owner?.userIds || []) : actor ? game.users.filter((u) => !u.isGM && actor.testUserPermission(u, 'OWNER')).map((u) => u.id) : [];
+    const owners = shared.length ? (this.line(vm.to.number)?.owner?.userIds || []) : actor ? playerOwnersOf(actor).map((u) => u.id) : [];
     const gms = game.users.filter((u) => u.isGM && u.active && u.id !== game.user.id).map((u) => u.id);
     this.socket.emit(SOCKET_OPS.CALL, { type: 'voicemail', callId: vm.vmId, vm, userIds: [...owners, ...gms] });
     this.eventBus.emit(EVENTS.VOICEMAIL_LEFT, { vm });
@@ -2249,7 +2249,7 @@ export class CallService {
             ...(booth ? { boothPage: true, from: viaName(summary.from), to: viaName(summary.to) } : { from: maskPayphoneSide(summary.from), to: maskPayphoneSide(summary.to) }),
             ...(direction === 'in' && hide ? { anonCall: true, from: shownCaller(summary.from) } : {}), outcome, seen: direction === 'out',
             // who listened in is the GM's business: the callee's page never says
-            heardBy: game.actors?.get(me?.actorId)?.hasPlayerOwner ? [] : summary.heardBy } } },
+            heardBy: isPlayerCharacter(game.actors?.get(me?.actorId)) ? [] : summary.heardBy } } },
         }]);
       } catch (err) { log.warn(`Calls: could not write a log page: ${err.message}`); }
       }

@@ -1,3 +1,4 @@
+import { playerOwnersOf } from './helpers.js';
 /**
  * Design System Helpers
  * @file scripts/utils/designHelpers.js
@@ -640,7 +641,7 @@ export function getContactStatus(contact) {
   if (contact.actorId) {
     const actor = game.actors.get(contact.actorId);
     if (actor) {
-      const ownerUser = game.users.find(u => !u.isGM && actor.testUserPermission(u, 'OWNER'));
+      const ownerUser = playerOwnersOf(actor)[0];
       if (ownerUser?.active) return 'online';
     }
   }

@@ -20,7 +20,7 @@
 import { ncmNotify, escapeHtml } from '../../utils/notify.js';
 import { MODULE_ID, TEMPLATES, EVENTS } from '../../utils/constants.js';
 import { d10Odds } from '../../utils/rolls.js';
-import { log, isPersonActor } from '../../utils/helpers.js';
+import { log, isPersonActor, isPlayerCharacter } from '../../utils/helpers.js';
 import { showNamePicker, documentEntries } from '../../utils/namePicker.js';
 import { editGroupDialog } from '../ContactGroups/GroupEditorDialog.js';
 import { memberFromPlayerContact } from '../../services/ContactGroupService.js';
@@ -1801,7 +1801,7 @@ export class ContactManagerApp extends BaseApplication {
       title: 'Link an Actor',
       hint: "The contact takes this actor's portrait and messages route to its inbox.",
       entries: documentEntries((game.actors?.contents ?? []).filter(isPersonActor), {
-        note: (a) => a.hasPlayerOwner ? 'player' : a.type,
+        note: (a) => isPlayerCharacter(a) ? 'player' : a.type,
       }),
       allowNone: '— None —',
       selected: hidden.value || '',

@@ -10,7 +10,7 @@
 
 import { wireAccessDrag } from '../../integrations/AccessPoints.js';
 import { MODULE_ID, EVENTS, TEMPLATES } from '../../utils/constants.js';
-import { log, isGM, formatCyberDate } from '../../utils/helpers.js';
+import { log, isGM, formatCyberDate, isPlayerCharacter } from '../../utils/helpers.js';
 import { escapeHtml as h } from '../../utils/notify.js';
 import { adminConfirm } from '../../utils/adminTheme.js';
 import { DateRangePicker } from '../components/DateRangePicker.js';
@@ -430,6 +430,7 @@ export class AdminPanelApp extends BaseApplication {
       openTimeSettings: AdminPanelApp._onOpenTimeSettings,
       openSoundSettings: AdminPanelApp._onOpenSoundSettings,
       manageHiddenCharacters: AdminPanelApp._onManageHiddenCharacters,
+      manageAssistantCharacters: AdminPanelApp._onManageAssistantCharacters,
       manageDomains: AdminPanelApp._onManageDomains,
       reorganizeJournals: AdminPanelApp._onReorganizeJournals,
       importNCMMacros: AdminPanelApp._onImportNCMMacros,
@@ -610,17 +611,17 @@ export class AdminPanelApp extends BaseApplication {
         const ownerUser = ownerEntry ? game.users.get(ownerEntry[0]) : null;
 
         // Avatar color — use owner user color or fallback
-        const avatarColor = ownerUser?.color ?? (actor.hasPlayerOwner ? '#19f3f7' : '#f7c948');
+        const avatarColor = ownerUser?.color ?? (isPlayerCharacter(actor) ? '#19f3f7' : '#f7c948');
         const initial = actor.name?.charAt(0)?.toUpperCase() ?? '?';
 
         stats.actorStats.push({
           actorId: actor.id,
           actorName: actor.name,
           actorImg: actor.img && !actor.img.includes('mystery-man') ? actor.img : null,
-          hasPlayerOwner: actor.hasPlayerOwner,
+          hasPlayerOwner: isPlayerCharacter(actor),
           totalMessages: messages.length,
           unreadMessages: unread,
-          ownerName: ownerUser?.name ?? (actor.hasPlayerOwner ? '' : 'NPC'),
+          ownerName: ownerUser?.name ?? (isPlayerCharacter(actor) ? '' : 'NPC'),
           avatarColor,
           avatarBorderColor: `${avatarColor}66`,
           initial,
@@ -1589,6 +1590,7 @@ export class AdminPanelApp extends BaseApplication {
   static _onOpenTimeSettings(event, target) { this.tabs.tools.onOpenTimeSettings(event, target); }
   static _onOpenSoundSettings(event, target) { this.tabs.tools.onOpenSoundSettings(event, target); }
   static async _onManageHiddenCharacters(event, target) { return this.tabs.tools.onManageHiddenCharacters(event, target); }
+  static async _onManageAssistantCharacters(event, target) { return this.tabs.tools.onManageAssistantCharacters(event, target); }
   static async _onManageDomains(event, target) { return this.tabs.tools.onManageDomains(event, target); }
   static async _onReorganizeJournals(event, target) { return this.tabs.tools.onReorganizeJournals(event, target); }
   static async _onImportNCMMacros(event, target) { return this.tabs.tools.onImportMacros(event, target); }

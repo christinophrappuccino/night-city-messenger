@@ -9,7 +9,7 @@
 
 import { MODULE_ID } from './constants.js';
 import { groupKeyOf, identitiesOfContact, identityRole } from './identities.js';
-import { getPlayerCharacters, isSelectableCharacter } from './helpers.js';
+import { getPlayerCharacters, isSelectableCharacter, isPlayerCharacter } from './helpers.js';
 import { MessageRepository } from '../data/MessageRepository.js';
 import { memoByRevision } from './mailRevision.js';
 
@@ -100,6 +100,6 @@ function gmInboxRosterNow() {
   const mcs = game.nightcity?.masterContactService;
   const players = getPlayerCharacters().map((p) => ({ actorId: p.actorId, name: p.actorName, img: p.actor?.img, email: flagMail(p.actor), playerName: p.playerName }));
   const pcIds = new Set(players.map((p) => p.actorId));
-  const npcActors = (game.actors?.contents || []).filter((a) => isSelectableCharacter(a) && !a.hasPlayerOwner && !pcIds.has(a.id)).map((a) => ({ id: a.id, name: a.name, img: a.img, email: flagMail(a) }));
+  const npcActors = (game.actors?.contents || []).filter((a) => isSelectableCharacter(a) && !isPlayerCharacter(a) && !pcIds.has(a.id)).map((a) => ({ id: a.id, name: a.name, img: a.img, email: flagMail(a) }));
   return buildInboxRoster({ players, npcActors, contacts: mcs?.getAll?.() || [], isSendOnly: (c) => !!c.sendOnly || !!mcs?.isSendOnly?.(c.email), mail: mailCounts() });
 }

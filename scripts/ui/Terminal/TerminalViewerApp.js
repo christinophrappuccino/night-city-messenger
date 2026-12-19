@@ -27,7 +27,7 @@ import { ncmNotify } from '../../utils/notify.js';
 import { BaseApplication } from '../BaseApplication.js';
 import { isNodeVerb } from '../content/ProgramModel.js';
 import { MODULE_ID, TERMINAL_PRESETS, SOCKET_OPS, EVENTS } from '../../utils/constants.js';
-import { log, isGM, formatCyberDate, buildTerminalThemePrefs, resolveTerminalSound, resolveOperator, getOperatorActors, isHiddenCharacter, canOperate, guardSecretInputs, terminalReachRule } from '../../utils/helpers.js';
+import { log, isGM, formatCyberDate, buildTerminalThemePrefs, resolveTerminalSound, resolveOperator, getOperatorActors, isHiddenCharacter, canOperate, guardSecretInputs, terminalReachRule, isPlayerCharacter } from '../../utils/helpers.js';
 import { openOperatorPicker } from '../content/OperatorSelect.js';
 import { adjustWealth } from '../../utils/wealth.js';
 import { NON_CARRIER_ITEM_TYPES } from '../../utils/cpr.js';
@@ -2840,7 +2840,7 @@ export class TerminalViewerApp extends BaseApplication {
   /** Pick which owned character's Agent inbox to download into. */
   async _pickOwnedCharacter() {
     const owned = (game.actors?.contents ?? []).filter(a =>
-      a.type === 'character' && (a.isOwner || a.hasPlayerOwner) && !isHiddenCharacter(a.id));
+      a.type === 'character' && (a.isOwner || isPlayerCharacter(a)) && !isHiddenCharacter(a.id));
     if (!owned.length) { ncmNotify.warn('No owned character to download into.'); return null; }
     if (owned.length === 1) return owned[0].id;
     const pick = await showNamePicker({
@@ -3006,7 +3006,7 @@ export class TerminalViewerApp extends BaseApplication {
   /** Pick a messageable character (contacts) to forward to. */
   async _pickMessageableActor(title = 'Send To') {
     const actors = (game.actors?.contents ?? []).filter(a =>
-      a.type === 'character' && (a.hasPlayerOwner || a.getFlag?.(MODULE_ID, 'email')) && !isHiddenCharacter(a.id));
+      a.type === 'character' && (isPlayerCharacter(a) || a.getFlag?.(MODULE_ID, 'email')) && !isHiddenCharacter(a.id));
     if (!actors.length) { ncmNotify.warn('No contacts to send to.'); return null; }
     const pick = await showNamePicker({
       title,

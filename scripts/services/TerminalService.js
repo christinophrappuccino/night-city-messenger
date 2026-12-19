@@ -27,7 +27,7 @@
 
 import { ncmNotify } from '../utils/notify.js';
 import { MODULE_ID, EVENTS, SOCKET_OPS, DEFAULTS, CONTENT_TYPES } from '../utils/constants.js';
-import { log, isGM, isPrimaryGM, generateId, formatCyberDate, terminalReachRule, runGmMacro, userOwnsActor, getSetting } from '../utils/helpers.js';
+import { log, isGM, isPrimaryGM, generateId, formatCyberDate, terminalReachRule, runGmMacro, userOwnsActor, getSetting, isPlayerCharacter, playerOwnersOf } from '../utils/helpers.js';
 import { userCanReachItem } from '../utils/shardAccess.js';
 import { resolveEncoderConfig, isEligibleBlank } from '../rules/encoder.js';
 import { MessageRepository } from '../data/MessageRepository.js';
@@ -1865,7 +1865,7 @@ export class TerminalService {
       if (!userOwnsActor(senderId, data.targetActorId)) return fail('a copy can only go to the sender\'s own character');
     } else if (key === 'forward') {
       const to = game.actors?.get(data.targetActorId);
-      if (!to || !(to.hasPlayerOwner || to.getFlag?.(MODULE_ID, 'email'))) return fail('no such recipient');
+      if (!to || !(isPlayerCharacter(to) || to.getFlag?.(MODULE_ID, 'email'))) return fail('no such recipient');
       const me = game.actors?.get(access.actorId);
       out.forwarder = { email: me?.getFlag?.(MODULE_ID, 'email') || '', actorId: me?.id || '' };
     } else if (key === 'shard') {
@@ -2337,7 +2337,7 @@ export class TerminalService {
     try {
       const gmIds = game.users?.filter(u => u.isGM).map(u => u.id) ?? [];
       const ownerIds = runner
-        ? (game.users?.filter(u => !u.isGM && runner.testUserPermission?.(u, 'OWNER')).map(u => u.id) ?? [])
+        ? playerOwnersOf(runner).map(u => u.id)
         : [];
       const whisper = [...new Set([...gmIds, ...ownerIds])];
       ChatMessage.create({ content: html, whisper: whisper.length ? whisper : gmIds });
