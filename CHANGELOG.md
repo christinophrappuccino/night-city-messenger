@@ -3,6 +3,12 @@
 All notable changes to Night City Messenger. Versions follow `MAJOR.MINOR.PATCH`:
 patch = fixes, minor = new features, major = breaking changes.
 
+## [2.6.1] — 2026-12-21
+
+### Fixed
+- **A contact still behind ICE showed its name and number on the phone.** The payphone's Book listed it, and so did its speed-dial keys and the Agent's Calls tab. Until the ICE is breached, it is left out of every phone list, and a call or voicemail from that person shows only the number. The Contacts window no longer gives it a Call button.
+- **The payphone's Book left out contacts with no number and said nothing.** A contact (in a group or not) is listed only once it has a number. The Book now ends with how many contacts have none, as the Agent's Calls tab does. To give one a number, the GM shares it, or re-pushes the group: a push fills in a missing number.
+
 ## [2.6.0] — 2026-12-19
 
 ### Added
