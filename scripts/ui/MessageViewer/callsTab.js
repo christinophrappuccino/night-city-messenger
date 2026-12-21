@@ -17,7 +17,7 @@ import { MODULE_ID } from '../../utils/constants.js';
 import { formatCyberDate, getPlayerCharacters, isPlayerCharacter } from '../../utils/helpers.js';
 import { showNamePicker } from '../../utils/namePicker.js';
 import { PLAN_NAMES, holdsItem } from '../../utils/phoneEmergency.js';
-import { splitExtension, savedContactFor, officeRowOf, officeShowsBoard,normaliseNumber, parseNumber, seenFrom, fullForm, placeOf, isUnlisted, rowOf, numberAt, asKeys, PICK_STEPS, rowsAtStep, pathOf } from '../../utils/phoneNumbering.js';
+import { splitExtension, savedContactFor, iceLocked, officeRowOf, officeShowsBoard,normaliseNumber, parseNumber, seenFrom, fullForm, placeOf, isUnlisted, rowOf, numberAt, asKeys, PICK_STEPS, rowsAtStep, pathOf } from '../../utils/phoneNumbering.js';
 import { callProfile, signalLine } from '../../utils/callProfile.js';
 import { formatDuration } from '../../utils/callModel.js';
 import { DIAL_SVG } from '../Calls/CallHud.js';
@@ -53,12 +53,18 @@ function owner(viewer) {
   return game.nightcity?.masterContactService?.getContact?.(id) ? { actorId: null, contactId: id } : null;
 }
 
-/** This character's contacts that have a number: [{name, number, normal, img}]. */
+/** How many of this character's contacts (ICE-locked ones aside) the book leaves out for having no number. */
+export function contactsWithoutNumber(actorId) {
+  const list = (actorId ? game.actors?.get(actorId)?.getFlag?.(MODULE_ID, 'contacts') : null) || [];
+  return list.filter((c) => !iceLocked(c) && !c.phone).length;
+}
+
+/** This character's contacts that have a number: [{name, number, normal, img}]. Never one still behind ICE. */
 export function phoneBook(viewer) {
   const s = game.nightcity?.callService;
   const home = s?.homeCode;
   const actor = viewer.actorId ? game.actors?.get(viewer.actorId) : null;
-  const list = (actor?.getFlag?.(MODULE_ID, 'contacts') || []).filter((c) => c.phone)
+  const list = (actor?.getFlag?.(MODULE_ID, 'contacts') || []).filter((c) => c.phone && !iceLocked(c))
     .map((c) => ({ name: c.name || c.phone, number: c.phone, normal: normaliseNumber(c.phone, home), img: c.portrait || c.customImg || '' }));
   // an NPC's Agent: the people that NPC knows (utils/npcKnows.js), with a number — its own phone book
   const mcs = game.nightcity?.masterContactService;
@@ -104,6 +110,8 @@ export function shownOther(row, book, home, contacts = []) {
   const shownName = o.showOnly === 'name' ? (o.name || '') : '';
   const shownImg = !o.anon && (o.showOnly === 'name' || o.face) ? (o.img || '') : '';
   const c = o.anon ? null : savedContactFor(contacts, o, { home });
+  // a contact still behind ICE: they hold it, so nothing to save, but it names no one until the breach
+  if (!c && !o.anon && savedContactFor(contacts, o, { home, includeLocked: true })) return { name: shownName || short, img: shownImg, number, known: !!shownName, saved: true };
   if (c) return { name: c.name || shownName || short, img: c.portrait || c.customImg || shownImg, number, known: true, saved: false, addTo: c.id || '', addToName: c.name || '', replaces: c.phone || '' };
   // who the number belongs to, kept on a contact saved from here so their mail later finds it (tester 2026-11-08: Save
   // from a call, then Add from their mail, made two contacts). Never for a masked caller, or a line that stands for
@@ -291,7 +299,7 @@ export async function buildCallsContext(viewer) {
     filter: st.filter, list, missedUnseen: list.counts.unseen,
     bookView: st.filter === 'book',
     bookRows: [...book].sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({ name: b.name, number: b.number, img: b.img, numHtml: numHtml(b.number, home), initials: b.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase(), hay: (b.name + ' ' + b.number).toLowerCase() })),
-    ...(() => { const held = viewer.actorId ? game.actors?.get(viewer.actorId)?.getFlag?.(MODULE_ID, 'contacts')?.length || 0 : 0, n = Math.max(0, held - book.length); return { noNumber: n, noNumberOne: n === 1 }; })(),
+    ...(() => { const n = contactsWithoutNumber(viewer.actorId); return { noNumber: n, noNumberOne: n === 1 }; })(),
     logTabs: [
       { k: 'all', label: 'Calls', icon: 'fa-list', help: 'Every call on your lines', n: 0 },
       { k: 'missed', label: 'Missed', icon: 'fa-phone-slash', help: 'Calls you did not pick up', n: list.counts.unseen, hot: list.counts.unseen > 0 },

@@ -153,18 +153,26 @@ export function lineShown(type, { name = '', img = '', org = '', orgArt = '', la
 }
 
 /**
+ * A contact the character holds but has not broken the ICE on (Contacts → ICE Protected). Until the breach its name and
+ * number stay hidden, so no phone screen lists it or names a call with it (Aegaeon 2026-12-21: the payphone's Book
+ * showed both).
+ */
+export const iceLocked = (c) => !!c?.encrypted;
+
+/**
  * The contact in a character's own list that stands for the other party of a call, or null. Matched by the number, the
  * directory entry it was saved from, the email of the identity calling (a contact saved from mail, never linked), or
  * the character itself on their own main line.
  * @param {object[]} contacts - the character's contacts @param {object} other - call.from / call.to
- * @param {{home?: string|null, email?: string}} opts - email = the calling identity's address
+ * A contact still behind ICE never counts (`includeLocked` finds it anyway, for "you already hold this one").
+ * @param {{home?: string|null, email?: string, includeLocked?: boolean}} opts - email = the calling identity's address
  */
-export function savedContactFor(contacts, other, { home = null, email = '' } = {}) {
+export function savedContactFor(contacts, other, { home = null, email = '', includeLocked = false } = {}) {
   const o = other || {}, n = normaliseNumber(o.number, home), e = String(email || '').toLowerCase().trim();
-  return (Array.isArray(contacts) ? contacts : []).find((c) => (n && c.phone && normaliseNumber(c.phone, home) === n)
+  return (Array.isArray(contacts) ? contacts : []).find((c) => (includeLocked || !iceLocked(c)) && ((n && c.phone && normaliseNumber(c.phone, home) === n)
     || (o.contactId && c.masterContactId === o.contactId)
     || (e && !o.asLine && String(c.email || '').toLowerCase().trim() === e)
-    || (!o.asLine && !o.contactId && o.actorId && c.actorId === o.actorId)) || null;
+    || (!o.asLine && !o.contactId && o.actorId && c.actorId === o.actorId))) || null;
 }
 
 /** What a Trace on this line finds: a name, or null for a dead end. The owner only when the type says so. */

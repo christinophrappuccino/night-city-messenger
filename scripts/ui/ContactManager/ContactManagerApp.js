@@ -225,8 +225,8 @@ export class ContactManagerApp extends BaseApplication {
     const requireVerification = game.settings.get(MODULE_ID, 'requireContactVerification') ?? true;
     const calls = game.nightcity?.callService;
     for (const contact of this._contacts) {
-      // a Call button only for someone with a number (calls switched on)
-      contact._callNumber = calls?.enabled ? calls.numberForContact(contact) : '';
+      // a Call button only for someone with a number (calls switched on), never one still behind ICE
+      contact._callNumber = calls?.enabled && !contact.encrypted ? calls.numberForContact(contact) : '';
       if (contact.verifiedOverride) {
         contact._verifyClass = 'gm-verified';
         contact._verifyLabel = 'GM VERIFIED';

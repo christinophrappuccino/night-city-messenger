@@ -202,10 +202,14 @@ export function keypadHtml({ wrecked = false } = {}) {
   return `<div class="ncm-pb__tpad">${keys.map((k) => `<button type="button" class="ncm-pb__tk${k === 'OK' ? ' is-ok' : ''}${wrecked && k === '7' ? ' is-gone' : ''}" data-k="${k}" aria-label="${k === '<' ? 'Delete' : k}">${k === '<' ? '‹' : k}</button>`).join('')}</div>`;
 }
 
-/** The Book on the touchscreen: the character's phone contacts. */
-export function bookHtml(book = []) {
-  if (!book.length) return '<div class="ncm-pb__bkempty">No numbers in your Agent.</div>';
-  return `<div class="ncm-pb__book">${book.map((b) => `<button type="button" class="ncm-pb__bk" data-dial="${esc(b.number)}">${esc(b.name)}<span>${esc(b.number)}</span></button>`).join('')}</div>`;
+/**
+ * The Book on the touchscreen: the character's phone contacts. Only contacts with a number are listed, so it says how
+ * many it left out (a contact in a group has no number until the GM or that person gives it — Aegaeon 2026-12-21).
+ */
+export function bookHtml(book = [], { noNumber = 0 } = {}) {
+  const left = noNumber > 0 ? `<div class="ncm-pb__bkempty">${noNumber} ${noNumber === 1 ? 'contact has' : 'contacts have'} no number.</div>` : '';
+  if (!book.length) return `<div class="ncm-pb__bkempty">No numbers in your Agent.</div>${left}`;
+  return `<div class="ncm-pb__book">${book.map((b) => `<button type="button" class="ncm-pb__bk" data-dial="${esc(b.number)}">${esc(b.name)}<span>${esc(b.number)}</span></button>`).join('')}${left}</div>`;
 }
 
 /** The four speed-dial keys. */

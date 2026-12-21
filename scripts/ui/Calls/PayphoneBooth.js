@@ -14,7 +14,7 @@ import { EVENTS, MODULE_ID } from '../../utils/constants.js';
 import { log } from '../../utils/helpers.js';
 import { boothHtml, keypadHtml, bookHtml, speedHtml, byHtml } from './boothMarkup.js';
 import { gritTier, placeLabel, speakerOn, PP_HELP } from '../../utils/payphones.js';
-import { phoneBook } from '../MessageViewer/callsTab.js';
+import { phoneBook, contactsWithoutNumber } from '../MessageViewer/callsTab.js';
 
 const DTMF = { 1: [697, 1209], 2: [697, 1336], 3: [697, 1477], 4: [770, 1209], 5: [770, 1336], 6: [770, 1477], 7: [852, 1209], 8: [852, 1336], 9: [852, 1477], 0: [941, 1336] };
 /** The last `n` characters of a long number, the way a phone screen scrolls: the newest digit always shows. */
@@ -103,6 +103,7 @@ export class PayphoneBooth {
   _readBook() {
     try {
       const op = this.svc.operator();
+      this._noNumber = contactsWithoutNumber(op?.id || null);
       return phoneBook({ actorId: op?.id || null }).filter((b) => b.number).slice(0, 60);
     } catch (err) { log.debug(`booth book: ${err.message}`); return []; }
   }
@@ -342,7 +343,7 @@ export class PayphoneBooth {
     r.querySelector('[data-pb="handset"]').setAttribute('aria-label', at === 'idle' ? 'Lift the handset' : at === 'ringing' ? 'Pick up' : 'Hang up');
     // the touchscreen
     const tnum = r.querySelector('[data-pb-tnum]'), tsub = r.querySelector('[data-pb-tsub]'), body = r.querySelector('[data-pb-tbody]');
-    if (at === 'book') { tnum.textContent = ''; tsub.textContent = 'Your Agent · tap to dial'; body.innerHTML = bookHtml(this._book); }
+    if (at === 'book') { tnum.textContent = ''; tsub.textContent = 'Your Agent · tap to dial'; body.innerHTML = bookHtml(this._book, { noNumber: this._noNumber || 0 }); }
     else {
       tnum.textContent = ['dialing', 'handoff'].includes(at) ? tail(st.num, 10) : '';
       tsub.textContent = out ? '' : at === 'idle' ? '' : at === 'ringing' ? 'Incoming' : at === 'busy' ? 'In use' : at === 'handoff' ? 'Connecting' : at === 'oncall' ? 'On a call' : (st.chip ? 'Chip OK' : 'Enter number');
