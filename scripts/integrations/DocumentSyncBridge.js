@@ -316,6 +316,10 @@ export class DocumentSyncBridge {
     const msgFlags = page.flags?.[MODULE_ID];
     if (!msgFlags?.messageId) return;
 
+    // Whatever landed (a Sent copy, spam, a tap copy), an open window on THIS inbox lists it, silently. The rules below
+    // are only about the toast. Before 2026-12-28 such a page showed up when someone else's mail happened to redraw it.
+    this._eventBus.emit(EVENTS.INBOX_REFRESH ?? 'inbox:refresh', { actorId: inbox.ownerId, source: 'document-sync', changedBy: userId });
+
     // Skip the sender's sent copy — only the received message should notify.
     if (msgFlags.messageId.endsWith('-sent') || msgFlags.status?.sent) return;
 

@@ -31,7 +31,8 @@ ok(!isNewMailPage({ status: {}, metadata: { recovered: true } }), 'a tap or exfi
 ok(!isNewMailPage({ status: {}, envelope: 'file' }), 'a file is not');
 {
   const emitted = [];
-  DocumentSyncBridge._eventBus = { emit: (e, d) => emitted.push(d) };
+  const refreshed = [];   // the silent redraw every landed page gives its own inbox: never a toast
+  DocumentSyncBridge._eventBus = { emit: (e, d) => (e === 'message:received' ? emitted : refreshed).push(d) };
   const journal = { flags: { [MOD]: { type: 'inbox', actorId: 'v' } }, name: 'V — Inbox' };
   const page = (flags) => ({ parent: journal, flags: { [MOD]: { messageId: `m${emitted.length}-${Math.random()}`, subject: 's', status: {}, ...flags } } });
   DocumentSyncBridge._onJournalPageCreated(page({}), 'gm');
@@ -47,6 +48,8 @@ ok(!isNewMailPage({ status: {}, envelope: 'file' }), 'a file is not');
   game.user = { id: 'gm2', isGM: true, character: { id: 'v' } };
   DocumentSyncBridge._onJournalPageCreated(page({}), 'gm');
   ok(emitted.length === 2, 'a GM is still toasted for their OWN assigned character');
+  DocumentSyncBridge._onJournalPageCreated(page({ messageId: 'm-sent' }), 'gm');
+  ok(emitted.length === 2 && refreshed.length === 7 && refreshed.every((d) => d.actorId === 'v'), 'every page, a Sent copy too, refreshes its own inbox silently');
   game.user = { id: 'p1', isGM: false, character: { id: 'v' } };
 }
 

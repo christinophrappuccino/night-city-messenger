@@ -176,6 +176,8 @@ export class MessageViewerApp extends BaseApplication {
   static PARTS = {
     viewer: {
       template: `modules/${MODULE_ID}/templates/message-viewer/message-viewer.hbs`,
+      // Foundry carries these over a redraw; _settleDetailScroll sends a newly opened message back to the top
+      scrollable: ['.ncm-viewer__detail-body', '.ncm-viewer__thread-scroll'],
     },
   };
 
@@ -482,6 +484,70 @@ export class MessageViewerApp extends BaseApplication {
     if (listEl) {
       this._savedScrollTop = listEl.scrollTop;
     }
+  }
+
+  /**
+   * Where the open message (or thread) sits after a redraw. The same one keeps the reader's place, which Foundry carried
+   * over (PARTS `scrollable`); a newly opened message starts at the top, a newly opened thread on the message you came
+   * from. (Aegaeon 2026-12-26: any mail or network activity in the world sent a long email back to its first line.)
+   * @param {HTMLElement} html @param {object|null} shown - the message this render drew (context.selectedMessage)
+   */
+  _settleDetailScroll(html, shown) {
+    const thread = html.querySelector('.ncm-viewer__thread-scroll');
+    const key = shown?.messageId ? `${this.actorId}|${thread ? 'thread' : 'mail'}|${shown.messageId}` : '';
+    if (key === this._detailShown) return;
+    this._detailShown = key;
+    const body = html.querySelector('.ncm-viewer__detail-body');
+    if (body) body.scrollTop = 0;
+    if (thread) {
+      const current = html.querySelector('.ncm-viewer__thread-entry--current');
+      thread.scrollTop = current ? Math.max(0, current.offsetTop - (thread.clientHeight / 2) + (current.clientHeight / 2)) : 0;
+    }
+  }
+
+  /** @override Read the Quick reply box at the moment Foundry swaps the old elements for the new ones. */
+  _preSyncPartState(partId, newElement, priorElement, state) {
+    super._preSyncPartState(partId, newElement, priorElement, state);
+    const input = priorElement.querySelector('.ncm-viewer__quick-reply-input');
+    if (input) this._replyDraft = { of: this._replyShown, text: input.value, focused: input === document.activeElement, start: input.selectionStart, end: input.selectionEnd };
+  }
+
+  /**
+   * Put back what was being typed in Quick reply, and the cursor, when a redraw shows the same message. Another message
+   * starts with an empty box. While a thread is open there is no box: the text waits for it.
+   * @param {HTMLElement} html @param {object|null} shown - the message this render drew
+   */
+  _keepQuickReply(html, shown) {
+    const draft = this._replyDraft;
+    this._replyShown = shown?.messageId ? `${this.actorId}|${shown.messageId}` : '';
+    if (!draft) return;
+    if (draft.of !== this._replyShown) { this._replyDraft = null; return; }
+    const input = html.querySelector('.ncm-viewer__quick-reply-input');
+    if (!input) { draft.focused = false; return; }
+    this._replyDraft = null;
+    input.value = draft.text;
+    const free = !document.activeElement || document.activeElement === document.body;   // never take the cursor from another field
+    if (draft.focused && free) { input.focus({ preventScroll: true }); input.setSelectionRange(draft.start, draft.end); }
+  }
+
+  /**
+   * Does a mail event touch the inbox on screen? Everyone's mail events reach every client, and each one redrew every
+   * open inbox. An event that names no inbox counts as ours. A contact id also stands for the inbox its mail lands in
+   * (its character's, or for an NPC's alias the main identity's).
+   * @param {{actorId?, toActorId?, fromActorId?, toContactId?, fromContactId?}} [data]
+   */
+  _isForThisInbox(data = {}) {
+    const mcs = game.nightcity?.masterContactService;
+    const inboxesOf = (id) => { const c = mcs?.getContact?.(id); return [id, c?.actorId, c?.identityOf].filter(Boolean); };
+    const named = [data?.actorId, data?.toActorId, data?.fromActorId, data?.toContactId, data?.fromContactId].filter(Boolean);
+    if (!named.length || !this.actorId) return true;
+    const mine = new Set(inboxesOf(this.actorId));
+    return named.some((id) => inboxesOf(id).some((x) => mine.has(x)));
+  }
+
+  /** Redraw for a mail event — only when it is about this inbox, or the GM has the inbox list open (its unread counts). */
+  _onMailEvent(data) {
+    if (this._isForThisInbox(data) || this.element?.querySelector('.ncm-viewer--drawer-open [data-gm-switch]')) this._debouncedRender();
   }
 
   _loadPreferences() {
@@ -1070,15 +1136,8 @@ export class MessageViewerApp extends BaseApplication {
       }
     }
 
-    // ── Thread transcript — center the message you came from ──
-    if (this._threadExpanded) {
-      const scroller = html.querySelector('.ncm-viewer__thread-scroll');
-      const current = html.querySelector('.ncm-viewer__thread-entry--current');
-      if (scroller && current) {
-        const target = current.offsetTop - (scroller.clientHeight / 2) + (current.clientHeight / 2);
-        scroller.scrollTop = Math.max(0, target);
-      }
-    }
+    this._settleDetailScroll(html, context?.selectedMessage);
+    this._keepQuickReply(html, context?.selectedMessage);
 
     // Delegated click handler (bind once — element persists across renders)
     if (!this._delegatedClickBound) {
@@ -3091,15 +3150,16 @@ export class MessageViewerApp extends BaseApplication {
     }
   }
 
+  /** @returns {Promise<boolean>} did it go out */
   async _sendQuickReply(replyText) {
-    if (!replyText || !this.selectedMessageId) return;
+    if (!replyText || !this.selectedMessageId) return false;
     const msg = this._getSelectedMessage();
-    if (!msg) return;
+    if (!msg) return false;
 
     // Verify we have a reply target (actor or contact)
     if (!msg.fromActorId && !msg.fromContactId && !msg.from) {
       ncmNotify.warn('Cannot reply — no sender identity to reply to.');
-      return;
+      return false;
     }
 
     try {
@@ -3108,22 +3168,28 @@ export class MessageViewerApp extends BaseApplication {
         this.soundService?.play?.('send');
         ncmNotify.info(`Reply sent: "${replyText}"`);
         setTimeout(() => this.render(), 300);
-      } else {
-        this.soundService?.play?.('error');
-        ncmNotify.warn(`Reply failed: ${result?.error || 'Unknown error'}`);
+        return true;
       }
+      this.soundService?.play?.('error');
+      ncmNotify.warn(`Reply failed: ${result?.error || 'Unknown error'}`);
     } catch (error) {
       console.error('NCM | Quick reply failed:', error);
       ncmNotify.error('Failed to send reply.');
     }
+    return false;
   }
 
   async _sendCustomReply() {
-    const input = this.element?.querySelector('.ncm-viewer__quick-reply-input');
-    const text = input?.value?.trim();
+    const box = () => this.element?.querySelector('.ncm-viewer__quick-reply-input');
+    const input = box(), text = input?.value?.trim();
     if (!text) return;
-    await this._sendQuickReply(text);
-    if (input) input.value = '';
+    // Emptied first: sending redraws the window, which would carry the sent text over (and a second Enter would send it
+    // twice). A reply that did not go out comes back, if the same message is still open and nothing new was typed.
+    const of = this._replyShown;
+    input.value = '';
+    if (await this._sendQuickReply(text)) return;
+    const now = box();
+    if (now && this._replyShown === of && !now.value) now.value = text;
   }
 
   /**
@@ -4180,16 +4246,16 @@ export class MessageViewerApp extends BaseApplication {
     this.subscribe?.(EVENTS.CONVERSATION_READ, ({ id }) => this._patchConvRow(id));
     this.subscribe?.(EVENTS.CONVERSATION_PENDING, ({ id }) => { if (this._convPane?.id === id) this._convPane._paintPending(); });
     this.subscribe?.(EVENTS.CONVERSATION_UPDATED, () => { this._convPane?.snapshot(); this._debouncedRender(); });
-    // ── Message events (real-time inbox updates via DocumentSyncBridge) ──
-    this.subscribe?.(EVENTS.MESSAGE_RECEIVED, () => this._debouncedRender());
-    this.subscribe?.(EVENTS.MESSAGE_SENT, () => this._debouncedRender());
-    this.subscribe?.(EVENTS.MESSAGE_READ, () => this._debouncedRender());
+    // ── Message events (real-time inbox updates via DocumentSyncBridge) — only this inbox's ──
+    this.subscribe?.(EVENTS.MESSAGE_RECEIVED, (data) => this._onMailEvent(data));
+    this.subscribe?.(EVENTS.MESSAGE_SENT, (data) => this._onMailEvent(data));
+    this.subscribe?.(EVENTS.MESSAGE_READ, (data) => this._onMailEvent(data));
     // calls: a new log page / voicemail (the missed badge and the Calls tab), a number changing
     this.subscribe?.(EVENTS.CALL_LOGGED, () => this._debouncedRender());
     this.subscribe?.(EVENTS.LINE_UPDATED, () => this._debouncedRender());
-    this.subscribe?.(EVENTS.MESSAGE_DELETED, () => this._debouncedRender());
-    this.subscribe?.(EVENTS.MESSAGE_STATUS_CHANGED, () => this._debouncedRender());
-    this.subscribe?.(EVENTS.INBOX_REFRESH, () => this._debouncedRender());
+    this.subscribe?.(EVENTS.MESSAGE_DELETED, (data) => this._onMailEvent(data));
+    this.subscribe?.(EVENTS.MESSAGE_STATUS_CHANGED, (data) => this._onMailEvent(data));
+    this.subscribe?.(EVENTS.INBOX_REFRESH, (data) => this._onMailEvent(data));
     this.subscribe?.(EVENTS.QUEUE_FLUSHED, () => this._debouncedRender());
     this.subscribe?.(EVENTS.SCHEDULE_UPDATED, () => this._debouncedRender());
 
