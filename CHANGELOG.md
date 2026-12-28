@@ -3,6 +3,14 @@
 All notable changes to Night City Messenger. Versions follow `MAJOR.MINOR.PATCH`:
 patch = fixes, minor = new features, major = breaking changes.
 
+## [2.6.2] — 2026-12-28
+
+### Fixed
+- **Long emails jumped back to the top while you were reading.** The open email, or an open thread, now stays where you scrolled it when the inbox redraws. Opening another message still starts at the top.
+- **Other people's mail no longer redraws your inbox.**
+- **Quick reply lost what you were typing** when the inbox redrew. The text and the cursor now stay. If a reply fails to send, its text comes back to the box.
+- **A player's sent message shows up in their Sent folder straight away.** It could wait until something else redrew the inbox.
+
 ## [2.6.1] — 2026-12-21
 
 ### Fixed
