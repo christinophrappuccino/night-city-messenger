@@ -22,6 +22,7 @@
 
 import { ncmNotify } from '../../../utils/notify.js';
 import { MODULE_ID } from '../../../utils/constants.js';
+import { SIGNAL_FLAG } from '../../../utils/sceneSignal.js';
 import { openGuide } from '../../../utils/guides.js';
 import { log, getPlayerCharacters, isSelectableCharacter, resolveDisplayName, formatCyberDate, getSetting, isPlayerCharacter, isAssistantGM } from '../../../utils/helpers.js';
 import { adminConfirm } from '../../../utils/adminTheme.js';
@@ -361,7 +362,7 @@ export class OverviewTab extends BaseTab {
       const known = online ? nets?.get?.(user.id) : null;
       const network = known ? netSvc?.getNetwork?.(known.networkId) : null;
       const netName = known ? (network?.name || known.networkId) : '';
-      const signal = network ? Number(network.signalStrength ?? 75) || 0 : 0;
+      const signal = network ? (netSvc?.signalFor?.(network, sceneId) ?? 0) : 0;   // on the scene THEY are on
       const address = actor ? (emailSvc?.getEmail?.(actor) || '') : '';
       const contacts = actor ? (actor.getFlag?.(MODULE_ID, 'contacts') || []).length : 0;
       const unread = stats.actorStats.find(s => s.actorId === actor?.id)?.unreadMessages || 0;
@@ -397,7 +398,7 @@ export class OverviewTab extends BaseTab {
   /** A scene band: name, dead zone, the networks that reach it (with signal). */
   _tableScene(scene, allNets) {
     const deadZone = !!scene.getFlag?.(MODULE_ID, 'deadZone');
-    const list = sceneNetworks(allNets, { id: scene.id, deadZone, availability: scene.getFlag?.(MODULE_ID, 'networkAvailability') || {} });
+    const list = sceneNetworks(allNets, { id: scene.id, deadZone, availability: scene.getFlag?.(MODULE_ID, 'networkAvailability') || {}, signals: scene.getFlag?.(MODULE_ID, SIGNAL_FLAG) || {} });
     return { id: scene.id, name: scene.name, deadZone, nets: list.map(n => ({ ...n, hue: tagHue(n.name) })) };
   }
 

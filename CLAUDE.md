@@ -166,7 +166,9 @@ review is `ARCHITECTURE-HEALTH-REPORT.md` in the repo root.
   tokens; coloured text uses the ink mix; a lock is violet, red is only for bad. New buttons use `tabAct`, not a new
   static delegator. A ScopePicker callback fires on open too: compare before acting. A new selection opens its group
   once, then the GM's fold wins. A tab's context and its template change in one step.
-- **Networks** — The node scene rule is enforced in ONE place, `NetworkService.getAvailableNetworks`. **Simple
+- **Networks** — The node scene rule is enforced in ONE place, `NetworkService.getAvailableNetworks`. **Signal is per scene:** read it with
+  `networkService.signalFor(network, sceneId?)`, never `network.signalStrength` (the default); anything that may move a
+  client off a network calls `syncScene()`. **Simple
   network mode** (`networks` feature off, step 17) is answered inside NetworkService (`this.simple`: CitiNet, full
   signal, no dead zones / logins / restricted mail, every gate passes, nodes inert) — a new network answer honours it there, not in its callers. Node writers
   run through the queue (`NODE_WRITERS`); no writer calls another. Skill resolution goes through `SkillService`.

@@ -20,6 +20,7 @@ import { log, isGM, generateId, whisperCardHtml, userOwnsActor, runGmMacro } fro
 import { resolveJackIn, movesFor } from '../utils/jackIn.js';
 import { bypassDCFor } from '../utils/bypassSkills.js';
 import { sourceUuidOf, prewireFlags } from '../utils/scenesAtlas.js';
+import { SIGNAL_FLAG, clampSignal, ownSignal, resolveSignal } from '../utils/sceneSignal.js';
 import { liveRun, withRun, expiredRuns, removeLogLine } from '../utils/networkNodes.js';
 import { sanitizeNode, listNodes, cutNetworks, carriedNetworks, sceneBlocks, expiredJams, statePatch, appendLog, NODE_STATES, NODE_EFFECTS, activeEffects, withEffect, expiredEffects, nodeIsUp,
   NODE_PROGRAMS, makeInfection, familyNodes, wormTarget, customFires } from '../utils/networkNodes.js';
@@ -44,18 +45,22 @@ export class NetworkService {
     this._isDeadZone = false;
     /** @type {string|null} Network ID before entering dead zone (for restore) */
     this._preDeadZoneNetworkId = null;
-    /** @type {number} Current signal strength 0-100 */
-    this._signalStrength = 75;
     /** @type {Set<string>} Networks the current user is authenticated to */
     this._authenticatedNetworks = new Set();
     /** @type {Map<string, object>} Cached merged network list (core + custom) */
     this._networkCache = new Map();
     /** @type {boolean} */
     this._initialized = false;
-    /** @type {boolean} true while the dead zone was entered because the scene's nodes cut every reachable network */
+    /** @type {boolean} true while there is no signal although the scene is not a dead zone: no network we can use reaches it */
     this._nodeDead = false;
-    /** @type {string|null} the network a node cut moved us off (restored when it comes back) */
-    this._preNodeCutNetworkId = null;
+    /** @type {string[]} the networks a scene or a node cut moved us off, oldest first (restored when one reaches again) */
+    this._lostNets = [];
+    /** @type {string|null} the scene this client's connection was last matched to */
+    this._sceneId = null;
+    /** @type {string|null} the scene whose start network was last applied (a redraw must not apply it again) */
+    this._startedScene = null;
+    /** @type {string|null} a network a GM forced themself onto (macro / API): it holds until they change scene */
+    this._forcedNet = null;
 
     this._buildNetworkCache();
     // Simple network mode (stage 2, step 17): no scene switching, no dead zones, no nodes — so none of their hooks
@@ -89,8 +94,38 @@ export class NetworkService {
   /** @returns {boolean} */
   get isDeadZone() { return !this.simple && this._isDeadZone; }
 
-  /** @returns {number} 0-100 */
-  get signalStrength() { return this.simple ? 100 : this._signalStrength; }
+  /**
+   * This client's live signal, 0-100. Worked out from the network and the viewed scene every time — never a stored
+   * copy, which is what went stale on a scene change and rose above 0 in a dead zone.
+   */
+  get signalStrength() {
+    if (this.simple) return 100;
+    if (this._isDeadZone) return 0;
+    return this.signalFor(this._currentNetworkId);
+  }
+
+  /**
+   * The signal a network has on a scene (utils/sceneSignal.js): the scene's own level, else the network's default.
+   * Every screen that shows or uses a network's signal asks HERE, never `network.signalStrength`.
+   * @param {string|object} network  id or network object
+   * @param {string} [sceneId]  default: the scene this client views
+   * @returns {number} 0-100 (0 for an unknown network)
+   */
+  signalFor(network, sceneId = game.scenes?.viewed?.id) {
+    if (this.simple) return 100;
+    const net = typeof network === 'string' ? this.getNetwork(network) : network;
+    return net ? resolveSignal(this._sceneSignals(sceneId), net) : 0;
+  }
+
+  /** The level a scene sets for a network itself, or null when it follows the network's default. */
+  sceneSignalOf(networkId, sceneId = game.scenes?.viewed?.id) {
+    return ownSignal(this._sceneSignals(sceneId), networkId);
+  }
+
+  /** @private the scene's own levels: { [networkId]: 0-100 } */
+  _sceneSignals(sceneId) {
+    return (sceneId && game.scenes?.get?.(sceneId)?.getFlag?.(MODULE_ID, SIGNAL_FLAG)) || {};
+  }
 
   /**
    * Get a network definition by ID.
@@ -116,7 +151,8 @@ export class NetworkService {
    */
   getAvailableNetworks() {
     if (this.simple) return [this.getNetwork(NETWORKS.CITINET)].filter(Boolean);
-    if (this._isDeadZone) return [];
+    // (no signal because only locked networks reach: they are still listed, so a player can log in to one)
+    if (this._isDeadZone && !this._nodeDead) return [];
     return this._networksOnScene(game.scenes?.viewed?.id);
   }
 
@@ -132,14 +168,17 @@ export class NetworkService {
     return this._networksOnScene(sceneId);
   }
 
-  /** @private node cuts, node carriers, global, the network's scene list, then the scene's own switches. */
+  /** @private 0% signal, node cuts, node carriers, global, the network's scene list, then the scene's own switches. */
   _networksOnScene(sceneId) {
     const sceneFlags = this._getSceneNetworkFlags(sceneId);
     // A network whose every node on this scene is down does not reach it (utils/networkNodes.js, the scene rule).
     const cut = sceneId ? cutNetworks(this._nodeMap(), sceneId, this._nowMs()) : new Set();
     const carried = sceneId ? carriedNetworks(this._nodeMap(), sceneId, this._nowMs()) : new Set();
 
+    const levels = this._sceneSignals(sceneId);
+
     return this.getAllNetworks().filter(net => {
+      if (resolveSignal(levels, net) <= 0) return false;   // 0% = it does not reach this scene
       if (cut.has(net.id)) return false;
       if (carried.has(net.id)) return true;
       // Globally available
@@ -385,14 +424,15 @@ export class NetworkService {
    * @param {object} [options]
    * @param {boolean} [options.force=false] - GM override: skip auth check
    * @param {boolean} [options.silent=false] - Skip animations/sounds
+   * @param {boolean} [options.auto=false] - The scene did this (syncScene), not a person
    * @returns {{ success: boolean, reason?: string }}
    */
   async switchNetwork(networkId, options = {}) {
-    const { force = false, silent = false } = options;
+    const { force = false, silent = false, auto = false, noticed = false } = options;
     // simple mode: there is one network and you are on it
     if (this.simple) return networkId === NETWORKS.CITINET ? { success: true } : { success: false, reason: 'simple_network' };
 
-    if (this._isDeadZone && !force) {
+    if (this._isDeadZone && !this._nodeDead && !force) {
       return { success: false, reason: 'dead_zone' };
     }
 
@@ -416,7 +456,16 @@ export class NetworkService {
 
     const previousId = this._currentNetworkId;
     this._currentNetworkId = networkId;
-    this._signalStrength = network.signalStrength;
+    if (!auto) {
+      this._lostNets = [];                         // a person chose: nothing to bring them back to
+      this._forcedNet = force ? networkId : null;
+    }
+    // Logged in to a network from "no network you can use reaches here": the signal is back.
+    if (this._nodeDead && this._isDeadZone) {
+      this._nodeDead = false;
+      this._preDeadZoneNetworkId = networkId;
+      this._setDeadZone(false);
+    } else if (this._isDeadZone) this._preDeadZoneNetworkId = networkId;   // forced in a dead zone: it is what comes back
 
     // Play sound + emit events
     if (!silent) {
@@ -427,7 +476,8 @@ export class NetworkService {
       previousNetworkId: previousId,
       currentNetworkId: networkId,
       network,
-      signalStrength: this._signalStrength,
+      signalStrength: this.signalStrength,
+      noticed,   // the player was already told why: no second notice
     });
 
     // Broadcast to other clients — GM broadcasts for scene sync, players for access log
@@ -535,10 +585,8 @@ export class NetworkService {
 
     await scene.setFlag(MODULE_ID, 'deadZone', isDead);
 
-    // If this is the viewed scene, update local state
-    if (sceneId === game.scenes?.viewed?.id) {
-      this._setDeadZone(isDead);
-    }
+    // Every client on the scene follows the flag (updateScene → syncScene); this covers the one that wrote it.
+    if (sceneId === game.scenes?.viewed?.id) this.syncScene();
 
     // Broadcast
     this.socketManager.emit(SOCKET_OPS.NETWORK_STATE_CHANGED, {
@@ -632,12 +680,8 @@ export class NetworkService {
     customs = customs.filter(n => n.id !== networkId);
     await this.settingsManager.set('customNetworks', customs);
 
-    // If anyone was on this network, switch to CitiNet
-    if (this._currentNetworkId === networkId) {
-      await this.switchNetwork(NETWORKS.CITINET, { silent: true });
-    }
-
     this._buildNetworkCache();
+    this.syncScene();   // on it here? Move to one that reaches (players: the setting change does the same)
     this.eventBus.emit(EVENTS.NETWORK_CHANGED, { type: 'deleted', networkId });
     log.info(`Custom network deleted: ${networkId}`);
     return { success: true };
@@ -1311,72 +1355,89 @@ export class NetworkService {
   }
 
   /**
-   * Re-apply the scene rule to THIS client's connection: when the scene's nodes cut the network we are on, move to
-   * another network that still reaches (or to no signal at all, through the dead-zone path so queued mail waits);
-   * when it comes back, return to it.
-   * @private
+   * Match this client's connection to the scene it is viewing: dead zone, start network, what still reaches (signal,
+   * switches, nodes). THE one place that moves a client because of a scene, so it runs on every path that can change
+   * the answer: the scene drawn, its flags changed under us, a network edited, a node cut, and once at login. Safe to
+   * call any number of times: with nothing to change it does nothing. The GM's own connection follows the scene too
+   * (dev, 2026-10-29: "I jammed it and I'm still on it"); the GM still sends from anywhere through the composer.
+   * @param {{scene?: Scene, initial?: boolean}} [o]  initial = login: set the state without toasts, sounds or log rows
    */
-  _reevaluateNodes() {
-    // The GM's connection follows the scene too (dev, 2026-10-29: "I jammed it and I'm still on it"); the GM still
-    // sends from anywhere through the composer's VIA override, and the signature below keeps this from repeating.
-    const scene = game.scenes?.viewed;
-    if (!scene) return;
-    const sceneDead = scene.getFlag(MODULE_ID, 'deadZone') ?? false;
-    const cut = cutNetworks(this._nodeMap(), scene.id, this._nowMs());
-    // Act only when something that matters changed — the world-time hook fires every second on a ticking clock.
-    const carried = carriedNetworks(this._nodeMap(), scene.id, this._nowMs());
-    const sig = [scene.id, [...cut].sort().join(','), [...carried].sort().join(','), this._currentNetworkId, this._nodeDead, this._isDeadZone].join('|');
-    if (sig === this._nodeSig) return;
-    this._nodeSig = sig;
+  syncScene({ scene = game.scenes?.viewed, initial = false } = {}) {
+    if (this.simple || !scene) return;
+    if (scene.id !== this._sceneId) { this._sceneId = scene.id; this._startedScene = null; this._forcedNet = null; }
+    const dead = !!(scene.getFlag?.(MODULE_ID, 'deadZone') ?? false);
+    const cur = (this._isDeadZone && this._preDeadZoneNetworkId) || this._currentNetworkId;
+    const reach = dead ? [] : this._networksOnScene(scene.id);
+    const has = (id) => !!id && reach.some((n) => n.id === id);
+    const usable = (n) => !n.security?.requiresAuth || isGM() || this._authOk(n.id);
+    const lost = (this._lostNets ||= []);
 
-    if (this._nodeDead) {
-      if (sceneDead) { this._nodeDead = false; return; }               // the scene's own dead zone owns it now
-      this._isDeadZone = false;                                        // ask what reaches with the node block lifted
-      const reach = this.getAvailableNetworks();
-      this._isDeadZone = true;
-      if (reach.length) {
-        this._nodeDead = false;
-        this._preDeadZoneNetworkId = this._preNodeCutNetworkId || this._preDeadZoneNetworkId;
-        this._setDeadZone(false);
-        this._preNodeCutNetworkId = null;
+    // ── which network? ──
+    let want = null, why = '';
+    if (!dead) {
+      if (this._startedScene !== scene.id) {        // where players start here — once per arrival, not on a redraw
+        this._startedScene = scene.id;
+        const ref = scene.getFlag?.(MODULE_ID, 'defaultNetwork') || null;
+        const start = ref ? reach.find((n) => n.id === ref || n.name === ref) : null;
+        if (start) want = usable(start) ? start.id : (has(NETWORKS.CITINET) ? NETWORKS.CITINET : null);
+        if (want) { why = 'start'; lost.length = 0; }   // the scene decided: nothing older to bring them back to
       }
+      if (!want) {
+        const back = lost.find((id) => id !== cur && has(id));
+        if (back) { want = back; why = 'back'; }
+        else if (has(cur) || (cur && cur === this._forcedNet && this.getNetwork(cur))) want = cur;
+        else { want = (reach.find((n) => n.id === NETWORKS.CITINET && usable(n)) || reach.find(usable))?.id ?? null; why = 'lost'; }
+      }
+    }
+
+    // ── login: just be in the right state ──
+    if (initial) {
+      this._nodeDead = !dead && !want;
+      this._isDeadZone = !want;
+      if (want) this._currentNetworkId = want; else this._preDeadZoneNetworkId = cur;
       return;
     }
-    if (this._isDeadZone) return;
 
-    const available = this.getAvailableNetworks();
-    const cur = this._currentNetworkId;
-    if (cur && cut.has(cur)) {
-      const net = this.getNetwork(cur);
-      ncmNotify.warn((net?.name || 'Network') + ' signal lost — its node here is down.');
-      this._preNodeCutNetworkId = cur;
-      if (available.length) {
-        this.soundService?.play('dead-zone');
-        this.switchNetwork(available[0].id, { force: true, silent: true });
-      } else {
-        this._nodeDead = true;
-        this._setDeadZone(true);
-      }
+    const name = (id) => this.getNetwork(id)?.name || 'Network';
+    const noteLost = () => {
+      const i = lost.indexOf(cur); if (i >= 0) lost.splice(i, 1);
+      lost.push(cur);
+      if (cutNetworks(this._nodeMap(), scene.id, this._nowMs()).has(cur)) return `${name(cur)} signal lost — its node here is down.`;
+      return this.getNetwork(cur) ? `${name(cur)} doesn't reach this scene.` : 'The network you were on is gone.';
+    };
+
+    // ── no signal ──
+    if (!want) {
+      this._nodeDead = !dead;
+      if (this._isDeadZone) return;
+      if (!dead) ncmNotify.warn(`${noteLost()} ${reach.length ? 'The only networks here need a login.' : 'Nothing else reaches here.'}`);
+      this._setDeadZone(true);
       return;
     }
-    // back: the network a node cut moved us off reaches again
-    const back = this._preNodeCutNetworkId;
-    if (back && back !== cur && available.some((n) => n.id === back)) {
-      this._preNodeCutNetworkId = null;
-      ncmNotify.info((this.getNetwork(back)?.name || 'Network') + ' is back.');
-      this.switchNetwork(back, { force: true, silent: true });
+
+    // ── signal, on `want` ──
+    this._nodeDead = false;
+    const moves = want !== cur;
+    if (moves && why === 'back') { lost.splice(lost.indexOf(want)); ncmNotify.info(`${name(want)} is back.`); }
+    if (moves && why === 'lost') ncmNotify.warn(`${noteLost()} You're on ${name(want)} now.`);
+    if (this._isDeadZone) {
+      this._preDeadZoneNetworkId = want;
+      this._setDeadZone(false);
     }
+    if (!moves) { const i = lost.indexOf(cur); if (i >= 0) lost.splice(i, 1); return; }
+    if (why === 'lost') this.soundService?.play('dead-zone');
+    this.switchNetwork(want, { force: true, silent: why !== 'start', auto: true, noticed: why !== 'start' });
   }
 
   /** @private node-driven updates on every client + the GM's jam reaper */
   _registerNodeHooks() {
     Hooks.on('updateSetting', (setting) => {
       if (setting?.key !== MODULE_ID + '.networkNodes') return;
-      this._reevaluateNodes();
+      this.syncScene();
       this.eventBus.emit(EVENTS.NETWORK_CHANGED, { type: 'nodes', source: 'nodes' });
     });
     // a jam runs out on the game clock — readers see it at once, the reaper tidies the record
-    Hooks.on('updateWorldTime', () => { if (Object.values(this._nodeMap()).some((n) => n?.state === 'jammed')) this._reevaluateNodes(); });
+    Hooks.on('updateWorldTime', () => { if (Object.values(this._nodeMap()).some((n) => n?.state === 'jammed')) this.syncScene(); });
     if (isGM()) this._nodeReaper = setInterval(() => {
       this.reapNodeJams().then(() => this.tickInfections()).catch((e) => log.warn('Node reaper failed', e));
     }, 30000);
@@ -1418,6 +1479,28 @@ export class NetworkService {
       log.info(`Scene pre-wiring applied to ${scene.name} (from ${src})`);
       return true;
     } catch (e) { log.warn('NetworkService.applyScenePrewire failed', e); return false; }
+  }
+
+  /**
+   * Set a network's signal on ONE scene, or put it back to the network's default. GM only.
+   * @param {string} sceneId
+   * @param {string} networkId
+   * @param {number|null} level  0-100 (0 = it does not reach this scene), null = follow the default
+   * @returns {Promise<{success: boolean, error?: string}>}
+   */
+  async setSceneSignal(sceneId, networkId, level) {
+    if (!isGM()) return { success: false, error: 'GM only' };
+    const scene = game.scenes.get(sceneId);
+    if (!scene) return { success: false, error: 'Scene not found' };
+    if (!this.getNetwork(networkId)) return { success: false, error: 'Network not found' };
+    if (level === null || level === undefined) {
+      if (this.sceneSignalOf(networkId, sceneId) !== null) await scene.update({ [`flags.${MODULE_ID}.${SIGNAL_FLAG}.-=${networkId}`]: null });
+    } else {
+      if (!Number.isFinite(Number(level))) return { success: false, error: 'Signal must be a number from 0 to 100' };
+      await scene.update({ [`flags.${MODULE_ID}.${SIGNAL_FLAG}.${networkId}`]: clampSignal(level) });
+    }
+    log.info(`Signal for ${networkId} on ${scene.name}: ${level ?? 'default'}`);
+    return { success: true };
   }
 
   /**
@@ -1606,44 +1689,15 @@ export class NetworkService {
   }
 
   /**
-   * Handle scene change — check dead zone, auto-switch to scene default.
+   * This client's scene was drawn (a new one, or the same one again).
    * @param {Scene} scene
    * @private
    */
   _onSceneChange(scene) {
     if (!scene) return;
-
-    const flags = this._getSceneNetworkFlags(scene.id);
-
-    // Check dead zone
-    const isDead = scene.getFlag(MODULE_ID, 'deadZone') ?? false;
-    if (isDead !== this._isDeadZone) {
-      this._setDeadZone(isDead);
-    }
-
-    // Auto-switch to scene default network if set
-    const defaultNet = flags?.defaultNetwork;
-    if (defaultNet && defaultNet !== this._currentNetworkId) {
-      const net = this.getNetwork(defaultNet);
-      if (net) {
-        // Only auto-switch if the network doesn't require auth, or we're already authed
-        if (!net.security.requiresAuth || this._authOk(defaultNet) || isGM()) {
-          this.switchNetwork(defaultNet, { silent: false });
-        } else {
-          // Fall back to CitiNet
-          this.switchNetwork(NETWORKS.CITINET, { silent: false });
-        }
-      }
-    }
-
-    // Rebuild available networks for this scene
     this._buildNetworkCache();
-
-    // A new scene, a new set of nodes: a node-made dead zone does not follow us here.
-    if (!isDead) this._nodeDead = false;   // the scene-flag check above already restored the signal
-    this._reevaluateNodes();
-
-    log.debug(`Scene changed: ${scene.name}, dead zone: ${isDead}`);
+    this.syncScene({ scene });
+    log.debug(`Scene changed: ${scene.name}, network ${this.currentNetworkId} at ${this.signalStrength}%`);
   }
 
   /**
@@ -1658,30 +1712,14 @@ export class NetworkService {
     if (isDead && !wasDead) {
       // Entering dead zone — save current network for later restore
       this._preDeadZoneNetworkId = this._currentNetworkId;
-      this._signalStrength = 0;
       this.soundService?.play('dead-zone');
       this.eventBus.emit(EVENTS.NETWORK_DISCONNECTED, { reason: 'dead_zone' });
       log.info(`Entered dead zone — NO SIGNAL (was: ${this._preDeadZoneNetworkId})`);
     } else if (!isDead && wasDead) {
-      // Leaving dead zone — restore previous network
-      const restoreId = this._preDeadZoneNetworkId || this._currentNetworkId;
+      // Signal again — on the network syncScene picked (or the one we were on)
+      this._currentNetworkId = this._preDeadZoneNetworkId || this._currentNetworkId;
       this._preDeadZoneNetworkId = null;
-
-      // Check if the previous network is still available in this scene
-      const available = this.getAvailableNetworks();
-      const canRestore = available.some(n => n.id === restoreId);
-
-      if (canRestore) {
-        this._currentNetworkId = restoreId;
-        this._signalStrength = this.currentNetwork?.signalStrength ?? 75;
-        log.info(`Left dead zone — restored to ${restoreId}`);
-      } else {
-        // Fall back to first available or CITINET
-        const fallback = available[0]?.id || NETWORKS.CITINET;
-        this._currentNetworkId = fallback;
-        this._signalStrength = this.currentNetwork?.signalStrength ?? 75;
-        log.info(`Left dead zone — ${restoreId} unavailable, fell back to ${fallback}`);
-      }
+      log.info(`Left dead zone — on ${this._currentNetworkId}`);
 
       this.soundService?.play('connect');
       this.eventBus.emit(EVENTS.NETWORK_CONNECTED, { networkId: this._currentNetworkId });
@@ -1706,6 +1744,7 @@ export class NetworkService {
       networkAvailability: scene.getFlag(MODULE_ID, 'networkAvailability') ?? {},
       defaultNetwork: scene.getFlag(MODULE_ID, 'defaultNetwork') ?? null,
       deadZone: scene.getFlag(MODULE_ID, 'deadZone') ?? false,
+      networkSignal: scene.getFlag(MODULE_ID, SIGNAL_FLAG) ?? {},
     };
   }
 }

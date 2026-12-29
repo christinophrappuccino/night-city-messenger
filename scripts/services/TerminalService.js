@@ -1000,7 +1000,9 @@ export class TerminalService {
     // the config default; null = explicitly disconnected (LOCAL ONLY).
     const wantedId = conn.currentNetworkId === '__DEFAULT__' ? cfg.defaultNetworkId : conn.currentNetworkId;
     const network = resolve(wantedId);
-    if (network && this._nodeCutsUplink(wantedId, (cfg.interfaces || []).find(i => i.networkId === wantedId)?.wired)) {
+    const wired = !!(cfg.interfaces || []).find(i => i.networkId === wantedId)?.wired;
+    // 0% on this scene = the radio does not reach it (a wired drop does not care)
+    if (network && ((!wired && this.networkService?.signalFor?.(network) === 0) || this._nodeCutsUplink(wantedId, wired))) {
       return { networkId: null, network: null, cutNetworkId: wantedId };
     }
     return { networkId: network ? wantedId : null, network };

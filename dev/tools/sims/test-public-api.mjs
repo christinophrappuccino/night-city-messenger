@@ -61,7 +61,7 @@ globalThis.game = {
       findGroup(id, ctx) { return this.groupsFor(ctx).find((g) => g.id === id) || (id === 'gm1' ? { id: 'gm1', name: 'Fixers', members: [] } : null); },
       recipientsFor: (g) => ({ recipients: [{ actorId: 'V', contactId: null, email: 'v@x', name: 'V', secret: 'x' }], unresolved: [] }),
     },
-    networkService: { getAvailableNetworksFor: (id) => (id === 's1' ? [{ id: 'CORP', name: 'Arasaka LAN', type: 'corp', security: { password: 'x' } }] : []), getSceneNetworkConfig: (id) => ({ deadZone: false, defaultNetwork: 'CORP', networkAvailability: {} }), currentNetwork: { id: 'CITINET', name: 'CitiNet', type: 'public', security: { password: 'hunter2' } }, signalStrength: 80, isDeadZone: false, simple: false, getAvailableNetworks: () => [{ id: 'CITINET', name: 'CitiNet', type: 'public', security: {} }], getNode: (id) => (id === 'n1' ? { id: 'n1' } : null),
+    networkService: { signalFor: (n, sceneId) => (sceneId === 's1' ? 35 : 80), getAvailableNetworksFor: (id) => (id === 's1' ? [{ id: 'CORP', name: 'Arasaka LAN', type: 'corp', security: { password: 'x' } }] : []), getSceneNetworkConfig: (id) => ({ deadZone: false, defaultNetwork: 'CORP', networkAvailability: {} }), currentNetwork: { id: 'CITINET', name: 'CitiNet', type: 'public', security: { password: 'hunter2' } }, signalStrength: 80, isDeadZone: false, simple: false, getAvailableNetworks: () => [{ id: 'CITINET', name: 'CitiNet', type: 'public', security: {} }], getNode: (id) => (id === 'n1' ? { id: 'n1' } : null),
       getNetwork: (id) => (['CITINET', 'DARK'].includes(id) ? { id } : null), simpleMode: false,
       switchNetwork: async (id) => (id === 'DARK' ? { success: false, reason: 'auth_required' } : { success: true }) },
     timeService: { getCurrentTime: () => '2045-01-05T12:00:00.000Z', getCurrentTimeMs: () => 1, getProviderInfo: () => ({ mode: 'manual' }) },
@@ -142,7 +142,7 @@ ok(r.ok && r.data.recipients[0].actorId === 'V' && !('secret' in r.data.recipien
 r = await call('networks.status', () => api.networks.status());
 ok(r.ok && r.data.network.name === 'CitiNet' && r.data.signal === 80 && r.data.deadZone === false && r.data.simple === false && !('security' in r.data.network), 'networks.status: no network passwords leave');
 r = await call('networks.available', () => api.networks.available());
-ok(r.ok && r.data[0].id === 'CITINET' && !('security' in r.data[0]), 'networks.available');
+ok(r.ok && r.data[0].id === 'CITINET' && r.data[0].signal === 80 && !('security' in r.data[0]), 'networks.available, with each signal here (2.4.0)');
 for (const [label, fn, want] of [
   ['open.inbox', () => api.open.inbox('V', { messageId: 'm1' }), 'openInbox'], ['open.composer', () => api.open.composer({ subject: 's' }), 'compose'],
   ['open.shard (uuid)', () => api.open.shard('Item.sh1'), 'openShard'], ['open.terminal (id)', () => api.open.terminal('t1'), 'openTerminal'], ['open.node', () => api.open.node('n1'), 'openNode']]) {
@@ -230,7 +230,7 @@ ok(r.ok && hudTimers.v.length === 1, 'hud.clear');
 r = await call('hud.clear unknown', () => api.hud.clear('nope'));
 ok(r.ok === false && r.code === 'NOT_FOUND', 'an unknown timer: NOT_FOUND');
 r = await call('networks.forScene', () => api.networks.forScene('s1'));
-ok(r.ok && r.data.networks[0].id === 'CORP' && !('security' in r.data.networks[0]) && r.data.defaultNetwork === 'CORP' && r.data.deadZone === false, 'networks.forScene: that scene\'s networks, plain');
+ok(r.ok && r.data.networks[0].id === 'CORP' && r.data.networks[0].signal === 35 && !('security' in r.data.networks[0]) && r.data.defaultNetwork === 'CORP' && r.data.deadZone === false, 'networks.forScene: that scene\'s networks, plain');
 r = await call('networks.forScene unknown', () => api.networks.forScene('nope'));
 ok(r.ok === false && r.code === 'NOT_FOUND', 'an unknown scene: NOT_FOUND');
 
@@ -326,7 +326,7 @@ ok(Object.isFrozen(api) && Object.isFrozen(api.messages) && Object.isFrozen(api.
 }
 ok(typeof api.directory.remove === 'function', 'directory.remove is there (2.3.0)');
 ok((await api.directory.remove('')).code === 'BAD_INPUT' || (await api.directory.remove('')).code === 'NOT_GM', 'directory.remove needs a contactId (and the GM)');
-ok(API_V2_VERSION === '2.3.0' && api.version === '2.3.0', 'version 2.3.0 (messages.addActions, removeActions, quickReply, refresh added; nothing changed or removed)');
+ok(API_V2_VERSION === '2.4.0' && api.version === '2.4.0', 'version 2.4.0 (signal on each network of networks.available / forScene; nothing changed or removed)');
 
 // ═══ wiring + docs ═══
 const B = read('scripts/integrations/IntegrationBridge.js');

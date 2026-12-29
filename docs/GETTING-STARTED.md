@@ -82,8 +82,8 @@ Number keys jump between them (1 is Overview, 0 is Tools). Most tabs have a **Po
 
 Open Admin Panel → **Networks**. It has four views:
 
-- **This scene** — the scene you're running. Each network that reaches it is a signal meter in its own colour: drag it, or type a number, to set the signal. Flag the network players start on. The **Dead zone** switch cuts all signal here. Broadcast a message to everyone on a network.
-- **All networks** — every network. The module comes with some; add your own for districts, corporations, or locations. **New network** walks you through six short steps: name and colour, where it exists, security (a password, a skill check, a key item, or a mix), effects, and so on.
+- **This scene** — the scene you're running. Each network that reaches it is a signal meter in its own colour: drag it, or type a number, to set the signal **for this scene only**. **Default** means it uses the network's own signal; **Set here** means this scene has its own, and the arrow beside it goes back to the default. At 0% the network doesn't reach the scene, and players on it are moved to one that does. Flag the network players start on. The **Dead zone** switch cuts all signal here. Broadcast a message to everyone on a network.
+- **All networks** — every network. The module comes with some; add your own for districts, corporations, or locations. **New network** walks you through six short steps: name and colour, where it exists, its default signal, security (a password, a skill check, a key item, or a mix), effects, and so on. A network's page lists the scenes with their own signal.
 - **Scenes** — every scene in your world, on shelves by your Foundry scene folders, with their pictures. **Paint with…** picks a network, then each click on a scene card gives it that network or takes it away. **Wire all** on a shelf does the whole folder. Scenes still in a compendium can be wired before you import them. **Grid** shows scenes × networks as a table.
 - **Activity log** — who connected, logged in, failed, got locked out, moved scene, or used a node.
 

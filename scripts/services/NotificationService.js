@@ -361,7 +361,7 @@ export class NotificationService {
     const networkService = game.nightcity?.networkService;
     const network = networkService?.getNetwork?.(data.networkId);
     const name = network?.name || 'Unknown';
-    const signal = network?.signalStrength ?? 0;
+    const signal = networkService?.signalFor?.(data.networkId) ?? 0;
 
     return this.showToastV2({
       type: 'net-connect',
@@ -977,7 +977,7 @@ export class NotificationService {
     this.eventBus.on(EVENTS.NETWORK_CHANGED, (data) => {
       if (data.previousNetworkId && data.currentNetworkId
           && data.previousNetworkId !== data.currentNetworkId
-          && data.network) {
+          && data.network && !data.noticed) {
         this.showNetworkSwitch(data);
       }
     });

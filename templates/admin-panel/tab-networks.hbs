@@ -85,11 +85,11 @@
     {{#if jam}}<div class="ncm-net2-jamnote"><i class="fas fa-ban"></i>No signal anywhere on this scene. Messages players send queue until they leave or you lift it.</div>{{/if}}
 
     {{!-- THE RADIO DIAL (dev-approved Version A, dev/mockups/admin-networks-scene-modules-mock.html):
-         a meter per network in its own colour — drag (or arrow keys) to set its signal, written on
-         release; the players on it ride the meter as faces; the flag = where players start; the
+         a meter per network in its own colour — drag (or arrow keys) to set its signal ON THIS SCENE, written on
+         release (no level of its own = the network's default, utils/sceneSignal.js); the players on it ride the meter as faces; the flag = where players start; the
          lever = dead zone (levels are kept). Rules: networksDial.js; wiring: NetworksTab._wireDialMeters. --}}
     <div class="ncm-net2-dial{{#if jam}} is-dead{{/if}}">
-      <div class="ncm-net2-dial__k"><i class="fas fa-sliders"></i>Signal on this scene <span class="ncm-net2-n">{{count}}</span><span class="ncm-net2-dial__hint">drag a meter · flag = where players start</span></div>
+      <div class="ncm-net2-dial__k"><i class="fas fa-sliders"></i>Signal on this scene <span class="ncm-net2-n">{{count}}</span><span class="ncm-net2-dial__hint">drag a meter to set it for this scene · flag = where players start</span></div>
       <div class="ncm-net2-dialgrid">
         <div class="ncm-net2-dialmeters">
           {{#each dial.cols}}
@@ -100,13 +100,14 @@
               <span class="ncm-net2-dialid"><span class="ncm-net2-dialnm">{{name}}</span><span class="ncm-net2-dialty">{{#unless (eq access.cls 'open')}}<i class="fas {{access.icon}} ncm-net2-dialty--{{access.cls}}"></i>{{/unless}}{{typeLabel}}</span></span>
             </button>
             <div class="ncm-net2-dialbody">
-              <div class="ncm-net2-dialm{{#if @root.net2.scene.jam}} is-locked{{/if}}" data-network-id="{{id}}" role="slider" tabindex="{{#if @root.net2.scene.jam}}-1{{else}}0{{/if}}" aria-label="Signal for {{name}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{level}}" aria-valuetext="{{level}}% · {{quality}}" data-tooltip="Drag or use the arrow keys. The signal is the network's own, so it changes on every scene it reaches.">
+              <div class="ncm-net2-dialm{{#if @root.net2.scene.jam}} is-locked{{/if}}" data-network-id="{{id}}" role="slider" tabindex="{{#if @root.net2.scene.jam}}-1{{else}}0{{/if}}" aria-label="Signal for {{name}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{level}}" aria-valuetext="{{level}}% · {{quality}}" data-tooltip="Drag or use the arrow keys. This changes the signal on this scene only.{{#if own}} The network’s default is {{ncm-tip def}}%.{{/if}}">
                 {{#each segs}}<span class="ncm-net2-dialseg{{#if lit}} is-lit{{/if}}{{#if top}} is-top{{/if}}" style="bottom:{{b}}%"></span>{{/each}}
-                <span class="ncm-net2-dialthumb" style="bottom:{{level}}%"></span>
+                {{#if own}}<span class="ncm-net2-dialdef" style="bottom:{{def}}%" aria-hidden="true"></span>{{/if}}<span class="ncm-net2-dialthumb" style="bottom:{{level}}%"></span>
               </div>
               <div class="ncm-net2-dialside">
                 <div class="ncm-net2-dialpct">{{#if @root.net2.scene.jam}}<b>{{pctLabel}}</b><small>{{pctUnit}}</small>{{else}}<input type="number" class="ncm-net2-dialnum" data-dial-num min="0" max="100" step="1" value="{{level}}" aria-label="Signal for {{name}}, percent" data-tooltip="Type a signal strength (0–100) and press Enter"><small>%</small><span class="ncm-net2-dialstep" role="group" aria-label="Step the signal"><button type="button" data-dial-step="1" aria-label="Raise {{name}} signal" data-tooltip="+1 (Shift +10)"><i class="fas fa-caret-up"></i></button><button type="button" data-dial-step="-1" aria-label="Lower {{name}} signal" data-tooltip="−1 (Shift −10)"><i class="fas fa-caret-down"></i></button></span>{{/if}}</div>
                 <div class="ncm-net2-dialq">{{quality}}</div>
+                <div class="ncm-net2-dialsrc">{{#if own}}<span class="ncm-net2-dialsrc__t is-own" data-tooltip="Set for this scene. The network’s default is {{ncm-tip def}}%.">Set here</span>{{#unless @root.net2.scene.jam}}<button type="button" class="ncm-net2-dialreset" data-action="tabAct" data-op="sigReset" data-scene-id="{{@root.net2.scene.id}}" data-network-id="{{id}}" aria-label="Put {{name}} back to its default, {{def}}%" data-tooltip="Back to the default ({{ncm-tip def}}%)"><i class="fas fa-rotate-left"></i></button>{{/unless}}{{else}}<span class="ncm-net2-dialsrc__t" data-tooltip="Follows the network’s default signal">Default</span>{{/if}}</div>
                 <div class="ncm-net2-dialcrowd{{#if nobody}} is-nobody{{/if}}" style="bottom:{{crowdAt}}%">{{#each players}}{{#if img}}<img class="ncm-net2-dialav" src="{{img}}" alt="" data-tooltip="{{ncm-tip name}}">{{else}}<span class="ncm-net2-dialav" style="--c:{{color}}" data-tooltip="{{ncm-tip name}}">{{initial}}</span>{{/if}}{{else}}<span class="ncm-net2-dialnone">nobody</span>{{/each}}</div>
               </div>
             </div>
@@ -139,12 +140,13 @@
                 <span class="ncm-net2-dialread__ic">{{#if ic.img}}<img src="{{ic.img}}" alt="">{{else}}<i class="fas {{ic.icon}}"></i>{{/if}}</span>
                 <span class="ncm-net2-dialread__nm">{{name}}</span>
               </div>
-              <div class="ncm-net2-dialread__sig is-{{qtone}}" data-tooltip="{{#if @root.net2.scene.jam}}Dead zone — no signal here. The level is kept.{{else}}The network’s own signal{{/if}}">
+              <div class="ncm-net2-dialread__sig is-{{qtone}}" data-tooltip="{{#if @root.net2.scene.jam}}Dead zone — no signal here. The level is kept.{{else if own}}Set for this scene{{else}}The network’s default signal{{/if}}">
                 <span class="ncm-net2-dialread__num">{{#if @root.net2.scene.jam}}—{{else}}{{level}}<small>%</small>{{/if}}</span>
                 <span class="ncm-net2-dialread__q">{{quality}}</span>
-                <span class="ncm-net2-dialread__bar"><span style="width:{{#if @root.net2.scene.jam}}0{{else}}{{level}}{{/if}}%"></span></span>
+                <span class="ncm-net2-dialread__barw"><span class="ncm-net2-dialread__bar"><span style="width:{{#if @root.net2.scene.jam}}0{{else}}{{level}}{{/if}}%"></span></span>{{#if own}}<span class="ncm-net2-dialread__def" style="left:{{def}}%" aria-hidden="true"></span>{{/if}}</span>
               </div>
               <div class="ncm-net2-dialkv">
+                <span class="ncm-net2-dialkv__k">Default</span><span class="ncm-net2-dialkv__v ncm-net2-dialkv__def"><b>{{def}}%</b>{{#if own}}{{#unless @root.net2.scene.jam}}<button type="button" class="ncm-net2-link" data-action="tabAct" data-op="sigReset" data-scene-id="{{@root.net2.scene.id}}" data-network-id="{{id}}"><i class="fas fa-rotate-left"></i> Back to default</button>{{/unless}}{{else}}<span class="ncm-net2-dialkv__note">used here</span>{{/if}}</span>
                 <span class="ncm-net2-dialkv__k">Type</span><span class="ncm-net2-dialkv__v"><span class="ncm-tagp" style="--tc:{{ncm-hue typeLabel}}">{{typeLabel}}</span></span>
                 <span class="ncm-net2-dialkv__k">Reaches</span><span class="ncm-net2-dialkv__v"><span class="ncm-tagp is-{{reachTone}}"><i class="fas {{#if isGlobal}}fa-globe{{else if on}}fa-location-dot{{else}}fa-power-off{{/if}}"></i>{{reach}}</span></span>
                 <span class="ncm-net2-dialkv__k">Access</span><span class="ncm-net2-dialkv__v"><span class="ncm-tagp ncm-net2-dialkv__wrap is-{{atone}}"><i class="fas {{access.icon}}"></i><span>{{accessText}}</span></span></span>
@@ -238,10 +240,11 @@
             {{!-- ② SIGNAL --}}
             <div class="ncm-net2-stepsec" data-step-sec="signal">
               <div class="ncm-net2-row three">
-                <label class="ncm-net2-f"><span>Signal %</span><input type="number" name="signalStrength" value="{{d.signalStrength}}" min="0" max="100"></label>
+                <label class="ncm-net2-f"><span>Default signal %</span><input type="number" name="signalStrength" value="{{d.signalStrength}}" min="0" max="100"></label>
                 <label class="ncm-net2-f"><span>Reliability %</span><input type="number" name="reliability" value="{{d.reliability}}" min="0" max="100"></label>
                 <label class="ncm-net2-f"><span>Delay (ms)</span><input type="number" name="messageDelay" value="{{d.effects.messageDelay}}" min="0"></label>
               </div>
+              <div class="ncm-net2-signote"><i class="fas fa-map"></i><span>Used on every scene that has no level of its own. Set one under <b>This scene</b>.{{#if sigCount}} <b>{{sigCount}}</b> {{#if sigOne}}scene has its own level and won’t{{else}}scenes have their own level and won’t{{/if}} change with this.{{/if}}</span></div>
               <div class="ncm-net2-quiet">Signal sets how garbled messages get (and the DV of hacking a shard from here). Reliability is how often a send gets through. Delay holds each message before it arrives.</div>
             </div>
 
@@ -379,7 +382,7 @@
         <div class="ncm-net2-dhead">
           <span class="ncm-net2-ic" style="--c:{{ic.color}}">{{#if ic.img}}<img src="{{ic.img}}" alt="">{{else}}<i class="fas {{ic.icon}}"></i>{{/if}}</span>
           <div><div class="ncm-net2-nm">{{name}}</div>
-            <div class="ncm-net2-subl ncm-net2-facts"><span class="ncm-tagp" style="--tc:{{ic.color}}"><i class="fas {{ic.icon}}"></i>{{typeName}}</span><span class="ncm-net2-auth ncm-net2-auth--{{access.cls}}"><i class="fas {{access.icon}}"></i>{{access.label}}</span><span class="ncm-net2-fact">signal <b class="ncm-net2-tier--{{tier}}">{{signal}}%</b></span><span class="ncm-net2-fact">reliability <b>{{reliability}}%</b></span></div></div>
+            <div class="ncm-net2-subl ncm-net2-facts"><span class="ncm-tagp" style="--tc:{{ic.color}}"><i class="fas {{ic.icon}}"></i>{{typeName}}</span><span class="ncm-net2-auth ncm-net2-auth--{{access.cls}}"><i class="fas {{access.icon}}"></i>{{access.label}}</span><span class="ncm-net2-fact">default signal <b class="ncm-net2-tier--{{tier}}">{{signal}}%</b></span><span class="ncm-net2-fact">reliability <b>{{reliability}}%</b></span></div></div>
           <div class="ncm-net2-acts">
             <button type="button" class="ncm-net2-btn ncm-net2-btn--primary" data-action="tabAct" data-op="edit" data-network-id="{{id}}"><i class="fas fa-pen"></i> Edit</button>
             <span class="ncm-net2-menuwrap">
@@ -399,6 +402,19 @@
         <div class="ncm-net2-sec"><div class="ncm-net2-k2"><i class="fas fa-location-dot"></i>Where it exists</div>
           {{#if isGlobal}}<div class="ncm-net2-quiet">Everywhere — every scene, always.</div>
           {{else}}<div class="ncm-net2-tags">{{#each scenes}}<span class="ncm-net2-tag ncm-tagp" style="--tc:{{ncm-hue name}}"><i class="fas fa-map"></i>{{name}}</span>{{else}}<span class="ncm-net2-quiet">On no scene yet — Edit → Where, or the Scenes view.</span>{{/each}}</div>{{/if}}
+        </div>
+        <div class="ncm-net2-sec"><div class="ncm-net2-k2"><i class="fas fa-signal"></i>Signal by scene{{#if sigRows.length}} <span class="ncm-net2-m">{{sigRows.length}}</span>{{/if}}</div>
+          {{#if sigRows.length}}
+          <div class="ncm-net2-sigrows">
+            {{#each sigRows}}<div class="ncm-net2-sigrow is-{{tone}}">
+              <button type="button" class="ncm-net2-link ncm-net2-sigrow__nm" data-action="tabAct" data-op="scThis" data-scene-id="{{id}}" data-tooltip="Open it in This scene">{{name}}</button>
+              <span class="ncm-net2-sigrow__bar"><span style="width:{{level}}%"></span><i style="left:{{def}}%"></i></span>
+              <b>{{level}}%</b>
+              <button type="button" class="ncm-net2-dialreset" data-action="tabAct" data-op="sigReset" data-scene-id="{{id}}" data-network-id="{{netId}}" aria-label="Put {{name}} back to the default, {{def}}%" data-tooltip="Back to the default ({{ncm-tip def}}%)"><i class="fas fa-rotate-left"></i></button>
+            </div>{{/each}}
+          </div>
+          <div class="ncm-net2-quiet ncm-net2-mt">The dashed line is the default, {{signal}}%. Every other scene it reaches uses it.</div>
+          {{else}}<div class="ncm-net2-quiet">Every scene it reaches uses the default, {{signal}}%. Set a scene’s own level under This scene.</div>{{/if}}
         </div>
         <div class="ncm-net2-sec ncm-net2-nodes"><div class="ncm-net2-k2"><i class="fas fa-tower-cell"></i>Nodes{{#if nodes.has}} <span class="ncm-net2-m">{{nodes.count}}</span>{{/if}}
             <button type="button" class="ncm-net2-btn ncm-net2-nodes__add" data-action="tabAct" data-op="nodeAdd" data-network-id="{{id}}" data-tooltip="A router, relay or mast that carries this network into a scene"><i class="fas fa-plus"></i> Add a node</button></div>

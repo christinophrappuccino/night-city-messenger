@@ -3,6 +3,25 @@
 All notable changes to Night City Messenger. Versions follow `MAJOR.MINOR.PATCH`:
 patch = fixes, minor = new features, major = breaking changes.
 
+## [Unreleased]
+
+### Added
+- **Network signal per scene.** Admin → Networks → This scene: the meters now set the signal for that scene only. A scene without its own level uses the network's default, so existing worlds don't change. A network's page lists the scenes with their own level, and the default is in the network editor's Signal step.
+- **0% on a scene means the network doesn't reach it.** Players on it move to one that does.
+- **API 2.4.0:** `networks.available` and `networks.forScene` give each network's `signal`.
+
+### Changed
+- **Wireless terminals and node consoles use the scene's signal.** At 0% a wireless terminal goes local-only; a wired one keeps working.
+
+### Fixed
+- **The dead-zone switch did nothing for players already on the scene**, on or off, until they changed scene.
+- **Logging in or reloading ignored the scene.** Everyone started on CitiNet with signal, even in a dead zone or on a scene with its own start network.
+- **Players stayed connected to a network that doesn't reach the scene they moved to.** They now move to one that does, with a notice, and go back when it returns.
+- **Mail written in a dead zone arrived garbled.** It is now garbled only if the signal is weak when it is sent.
+- **Editing a network gave players in a dead zone signal back.**
+- **A scene redraw put players back on the start network** after they had picked another.
+- **A world's very first network edit didn't reach players** until they reloaded.
+
 ## [2.6.2] — 2026-12-28
 
 ### Fixed

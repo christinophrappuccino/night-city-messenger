@@ -1,6 +1,6 @@
 # Night City Messenger — API v2
 
-For other modules and for macros. Version **2.2.0** (2.1.0 added the writes: directory add / update / pushToPlayer, groups.push, calls, networks.set; 2.2.0 added shards, items, terminals, hud and networks.forScene).
+For other modules and for macros. Version **2.4.0** (2.1.0 added the writes: directory add / update / pushToPlayer, groups.push, calls, networks.set; 2.2.0 added shards, items, terminals, hud and networks.forScene; 2.3.0 added message buttons and directory.remove; 2.4.0 added `signal` to `networks.available` and `networks.forScene`).
 
 ```js
 const ncm = game.modules.get('night-city-messenger')?.api?.v2;
@@ -186,8 +186,8 @@ await ncm.directory.remove(made.data.contactId, { fromCharacters: true });
 | Method | `data` |
 |---|---|
 | `networks.status()` | `{ network: { id, name, type }, signal, deadZone, simple }` for this client |
-| `networks.available()` | `[{ id, name, type }]`, the networks on offer on this client's scene |
-| `networks.forScene(sceneId)` | `{ sceneId, networks: [{ id, name, type }], defaultNetwork, deadZone, simple }` — the networks that reach that scene (any scene, not just this client's), by the same rule as `available()`, and whether the scene is a dead zone. `NOT_FOUND` for an unknown scene. *(2.2.0)* |
+| `networks.available()` | `[{ id, name, type, signal }]`, the networks on offer on this client's scene, with each one's signal there (0-100). *(`signal`: 2.4.0)* |
+| `networks.forScene(sceneId)` | `{ sceneId, networks: [{ id, name, type, signal }], defaultNetwork, deadZone, simple }` — the networks that reach that scene (any scene, not just this client's), by the same rule as `available()`, each with its signal on that scene (a scene can set its own; a network at 0% there is left out), and whether the scene is a dead zone. `NOT_FOUND` for an unknown scene. *(2.2.0)* |
 | `networks.set(networkId)` | GM only: puts THIS client on a network, as the GM's macro does (players switch through their own selector). `FEATURE_OFF` for anything but CitiNet in simple network mode. |
 
 In simple network mode (`features.has('networks') === false`), `status()` always says CitiNet, at full signal, with no dead zone.

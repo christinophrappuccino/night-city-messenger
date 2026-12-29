@@ -45,7 +45,8 @@ import { dialogBodyHtml } from '../../../utils/dialogBody.js';
 import {
   NET2_STEPS, NET2_PRESETS, draftFrom, applyPreset, readEditorForm, wherePatches, editorContext,
 } from './NetworksEditor.js';
-import { buildDial, accessWords, signalQuality, litCount, crowdBottom, pctAtPointer, stepSignal } from './networksDial.js';
+import { buildDial, accessWords, signalQuality, qualityTone, litCount, crowdBottom, pctAtPointer, stepSignal } from './networksDial.js';
+import { SIGNAL_FLAG, defaultSignal, ownSignal, resolveSignal } from '../../../utils/sceneSignal.js';
 import {
   SCENE_SHOW, SCENE_SORTS, SHELF_LIMIT, scenePasses, sceneMatches, showCounts, shelfShut, shelfSummary, buildShelves, navShelf,
   ancestorKeys, subtreeKeys, shelfPaint, coverage, rangeIds, sanitizePrewire, togglePrewire, sourceUuidOf,
@@ -283,6 +284,16 @@ export class NetworksTab extends BaseTab {
     return undefined;
   }
 
+  /** Scenes the network reaches that set its signal themselves: { id, netId, name, level, def, tone }, A→Z. */
+  _signalRows(n, scenes) {
+    const def = defaultSignal(n);
+    return scenes.filter(s => n.availability?.global || this._sceneState(s, n) === true)
+      .map(s => ({ id: s.id, netId: n.id, name: s.name, level: ownSignal(s.getFlag?.(MODULE_ID, SIGNAL_FLAG), n.id), def }))
+      .filter(r => r.level !== null)
+      .map(r => ({ ...r, tone: qualityTone(signalQuality(r.level)) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   _scenesFor(n, scenes) {
     if (n.availability?.global) return null;
     return scenes.filter(s => this._sceneState(s, n) === true).map(s => ({ id: s.id, name: s.name }));
@@ -349,7 +360,8 @@ export class NetworksTab extends BaseTab {
         meta: s.getFlag?.(MODULE_ID, 'deadZone') ? 'Dead zone' : '' })),
     });
 
-    const onHere = here.filter(n => n.availability?.global || this._sceneState(scene, n) === true);
+    const levels = scene?.getFlag?.(MODULE_ID, SIGNAL_FLAG) ?? {};
+    const onHere = here.filter(n => (n.availability?.global || this._sceneState(scene, n) === true) && resolveSignal(levels, n) > 0);
     const bcastPicker = ScopePicker.html(this.scopeId('bcast'), {
       noun: 'network', nouns: 'networks', icon: 'fa-users', label: 'To', allLabel: 'Everyone online',
       pinned: [
@@ -368,16 +380,18 @@ export class NetworksTab extends BaseTab {
 
     const rows = here.map(n => {
       const on = !!n.availability?.global || this._sceneState(scene, n) === true;
-      const sig = jam ? 0 : (n.signalStrength ?? 0);
+      const level = resolveSignal(levels, n), own = ownSignal(levels, n.id) !== null;
+      const sig = jam ? 0 : level;
+      const none = on && level <= 0;   // 0% = it does not reach this scene
       return {
         id: n.id, name: n.name, ic: this._ic(n), access: this._access(n), isGlobal: !!n.availability?.global,
         isDefault: def && (def === n.id || def === n.name), on, live: on && !jam,
         traced: !!n.effects?.traced, signal: sig, tier: sigTier(sig),
         players: players.filter(p => p.networkId === n.id),
-        // the radio dial: the network's own level survives a dead zone (it comes back as it was)
-        level: Number(n.signalStrength ?? 0) || 0, typeLabel: typeLabel(n.type), accessText: accessWords(n.security, bypassDCFor),
-        reach: n.availability?.global ? 'Every scene' : on ? 'This scene' : 'Switched off here',
-        reachTone: n.availability?.global ? 'good' : on ? 'act' : 'attn',
+        // the radio dial: the level on this scene survives a dead zone (it comes back as it was)
+        level, own, def: defaultSignal(n), typeLabel: typeLabel(n.type), accessText: accessWords(n.security, bypassDCFor),
+        none, reach: none ? 'Not here — 0% signal' : n.availability?.global ? 'Every scene' : on ? 'This scene' : 'Switched off here',
+        reachTone: none ? 'attn' : n.availability?.global ? 'good' : on ? 'act' : 'attn',
       };
     });
     const dial = buildDial(rows, { sel: this._dialSel, jam });
@@ -500,7 +514,7 @@ export class NetworksTab extends BaseTab {
       isOpen: !sec.requiresAuth, ways,
       waysNote: `${sec.authLogic === 'all' ? 'All of these' : 'Any one of these'} · ${sec.maxAttempts ?? 3} attempts, ${fail}`,
       tags, users: players.filter(p => p.networkId === n.id), recent, menuOpen: this._menu === 'net',
-      nodes: this._nodesContext(n),
+      nodes: this._nodesContext(n), sigRows: this._signalRows(n, scenes),
     };
   }
 
@@ -636,6 +650,8 @@ export class NetworksTab extends BaseTab {
     });
     ctx.cmvOverride = cmvOverrideContext(d.security?.countermeasures, 'network');
     ctx.session = this._editSession;
+    ctx.sigCount = sel && !this._isNew ? this._signalRows(sel, scenes).length : 0;   // scenes the default won't change
+    ctx.sigOne = ctx.sigCount === 1;
     ctx.title = this._isNew ? 'New network' : `Editing ${d.name || 'network'}`;
     ctx.ic = this._isNew ? { color: 'var(--ncm-secondary)', icon: 'fa-plus', img: '' } : this._ic(d);
     const i = NET2_STEPS.findIndex(s => s.key === ctx.step);
@@ -1104,10 +1120,11 @@ export class NetworksTab extends BaseTab {
   /**
    * The radio dial's meters (This scene) — drag up/down or use the arrow keys.
    * DOM only while dragging (networksDial paints the same way the template does);
-   * the ONE write, NetworkService.updateNetwork({signalStrength}), happens on
+   * the ONE write, NetworkService.setSceneSignal (this scene only), happens on
    * release (keys: once the keys stop, 350 ms). A dead zone locks every meter.
    */
   _wireDialMeters(root) {
+    const sceneId = this._scene()?.id;   // the scene these meters were drawn for, even if the picker moves on
     const qualityEl = (m) => m.closest('.ncm-net2-dialcol')?.querySelector('.ncm-net2-dialq');
     root.querySelectorAll('.ncm-net2-dialm[data-network-id]').forEach((m) => {
       if (m.classList.contains('is-locked')) return;
@@ -1128,8 +1145,8 @@ export class NetworksTab extends BaseTab {
       };
       const save = async (pct) => {
         m.dataset.saved = String(pct);   // drag, keys, typing and ▲▼ all land here
-        await this.networkService?.updateNetwork?.(m.dataset.networkId, { signalStrength: pct });
-        log.info(`Admin: signal for ${m.dataset.networkId} set to ${pct}%`);
+        const res = await this.networkService?.setSceneSignal?.(sceneId, m.dataset.networkId, pct);
+        if (res && !res.success) ncmNotify.warn(`Signal not saved: ${res.error}`);
       };
       m.addEventListener('pointerdown', (e) => {
         if (e.button !== undefined && e.button !== 0) return;
@@ -1369,6 +1386,7 @@ export class NetworksTab extends BaseTab {
       case 'goScenes': this._view = 'scenes'; return this.app.render();
       case 'broadcast': return this._sendBroadcast();
       // the radio dial (This scene)
+      case 'sigReset': return this.networkService?.setSceneSignal?.(sceneId, netId, null);   // back to the network's default
       case 'dialPick': this._dialSel = netId || null; return this.app.render();
       case 'dialStart': {
         const scene = game.scenes?.get(sceneId); const n = this.networkService?.getNetwork?.(netId);

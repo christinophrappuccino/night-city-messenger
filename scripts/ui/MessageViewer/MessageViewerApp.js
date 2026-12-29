@@ -653,7 +653,7 @@ export class MessageViewerApp extends BaseApplication {
         icon: net.theme?.icon ?? 'fa-wifi',
         color: net.theme?.color ?? '#19f3f7',
         theme: net.theme || {},
-        signalStrength: net.signalStrength ?? 75,
+        signalStrength: networkService.signalFor?.(net) ?? 75,   // on this client's scene
         state,
         requiresAuth,
         isAuthenticated,
@@ -5373,6 +5373,8 @@ export class MessageViewerApp extends BaseApplication {
    * @param {object} [data] — Event data (may contain oldNetwork, newNetwork)
    */
   _handleNetworkChange(data) {
+    // A signal level set on a scene moves nobody by itself (a switch it causes is its own event): only the bars change.
+    if (data?.type === 'signal') { if (data.isCurrentScene) this._debouncedRender(); return; }
     const selectedMsg = this._getSelectedMessage();
     const newNet = this._getCurrentNetworkData();
     const oldNet = this._previousNetwork || data?.oldNetwork || newNet;

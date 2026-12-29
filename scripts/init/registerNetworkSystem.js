@@ -159,18 +159,9 @@ export function registerNetworkSystem(initializer) {
           if (networkService.simple) break;   // simple network mode: there are no dead zones
           // Dead zone toggled for a scene
           log.debug(`Socket: dead zone ${isDead ? 'on' : 'off'} for scene ${sceneId}`);
-          // If this is our viewed scene, the canvasReady hook will handle it
-          // But emit an event so UI can update immediately
-          if (sceneId === game.scenes?.viewed?.id) {
-            if (isDead) {
-              eventBus.emit(EVENTS.NETWORK_DISCONNECTED, { reason: 'dead_zone', source: 'socket' });
-            } else {
-              eventBus.emit(EVENTS.NETWORK_CONNECTED, {
-                networkId: networkService.currentNetworkId,
-                source: 'socket',
-              });
-            }
-          }
+          // The scene flag is the truth and every client follows it (updateScene → syncScene, which emits the
+          // connected / disconnected event once). This only covers the flag having landed before the message did.
+          if (sceneId === game.scenes?.viewed?.id) networkService.syncScene();
           break;
 
         default:
@@ -184,6 +175,12 @@ export function registerNetworkSystem(initializer) {
   // ═══════════════════════════════════════════════════════════
   //  READY PHASE — Priority 108: Wire MessageService dead zone integration
   // ═══════════════════════════════════════════════════════════
+
+  // Foundry draws the first scene BEFORE 'ready', so NetworkService's canvasReady hook misses it: until 2026-12-29 a
+  // login ignored the scene's start network and its dead zone. Quiet (no toast, sound or log row), and before 'hello'.
+  initializer.register('ready', 111, 'Connection on the first scene', () => {
+    game.nightcity.networkService?.syncScene({ initial: true });
+  }, { feature: 'networks' });
 
   // A player announces its network once at login, so the GM's Overview can show it
   // before the player ever switches (the 'hello' case above).

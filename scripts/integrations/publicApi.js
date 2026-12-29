@@ -28,7 +28,7 @@ import { registerTerminalCommand, _registry as TERMINAL_COMMANDS } from '../util
 import { SHARED_SCOPE } from '../utils/terminalFiles.js';
 import { addActionProvider, removeActionProvider, addQuickReplyRule, removeQuickReplyRule, refreshViewers } from '../utils/messageActions.js';
 
-export const API_V2_VERSION = '2.3.0';   // 2.3.0: messages.addActions / removeActions / quickReply / refresh, directory.remove · 2.1.0: directory add/update/pushToPlayer, groups.push, calls, networks.set · 2.2.0: shards, items, terminals, hud, networks.forScene
+export const API_V2_VERSION = '2.4.0';   // 2.4.0: `signal` on each network of networks.available / forScene · 2.3.0: messages.addActions / removeActions / quickReply / refresh, directory.remove · 2.1.0: directory add/update/pushToPlayer, groups.push, calls, networks.set · 2.2.0: shards, items, terminals, hud, networks.forScene
 
 /** The error codes a v2 method can return. */
 export const API_CODES = Object.freeze(['BAD_INPUT', 'NOT_GM', 'NOT_OWNER', 'NOT_FOUND', 'FEATURE_OFF', 'UNAVAILABLE', 'FAILED']);
@@ -88,6 +88,8 @@ const callSummary = (l) => ({ callId: l.callId, direction: l.direction === 'out'
   otherName: l.other?.name ?? '', otherNumber: l.other?.number ?? '', seconds: Number(l.seconds) || 0, startedAt: l.startedAt || 0,
   gameTime: l.gameTime || '', seen: !!l.seen, written: !!l.written });
 const networkSummary = (n) => (n ? { id: n.id, name: n.name ?? n.id, type: n.type ?? null } : null);
+/** A network as it is on a scene (default: this client's), with its signal there (2.4.0). */
+const networkOnScene = (svc, sceneId) => (n) => ({ ...networkSummary(n), signal: svc.signalFor?.(n, sceneId) ?? 0 });
 const entrySummary = (m) => ({ id: m.id ?? m.messageId ?? null, subject: m.subject ?? '', from: m.from ?? '', contentType: m.contentType ?? null, timestamp: m.timestamp ?? null,
   encrypted: !!m.encrypted, envelope: m.envelope ?? 'mail', filename: m.file?.filename ?? null });
 const timerSummary = (t) => ({ id: t.id, title: t.title ?? '', text: t.text ?? '', count: t.count ?? null, expiresAt: t.expiresAt ?? null, tone: t.tone ?? 'amber', icon: t.icon ?? null,
@@ -360,7 +362,7 @@ export function buildApiV2() {
       available: guard(async () => {
         const n = service('networkService');
         if (!n) return needs('networkService');
-        return ok((n.getAvailableNetworks() || []).map(networkSummary));
+        return ok((n.getAvailableNetworks() || []).map(networkOnScene(n)));
       }),
       /** The networks that reach a scene, and whether it is a dead zone (any scene, not just this client's). */
       forScene: guard(async (sceneId) => {
@@ -370,7 +372,7 @@ export function buildApiV2() {
         if (!id) return no('BAD_INPUT', 'A sceneId is required.');
         if (globalThis.game?.scenes && !globalThis.game.scenes.get?.(id)) return no('NOT_FOUND', 'No such scene.');
         const cfg = n.getSceneNetworkConfig?.(id) ?? {};
-        return ok({ sceneId: id, networks: (n.getAvailableNetworksFor(id) || []).map(networkSummary), defaultNetwork: cfg.defaultNetwork ?? null, deadZone: !n.simple && !!cfg.deadZone, simple: !!n.simple });
+        return ok({ sceneId: id, networks: (n.getAvailableNetworksFor(id) || []).map(networkOnScene(n, id)), defaultNetwork: cfg.defaultNetwork ?? null, deadZone: !n.simple && !!cfg.deadZone, simple: !!n.simple });
       }),
       /** Put THIS client on a network (GM — as the GM's macro does; players switch through their network selector). */
       set: guard(async (networkId) => {

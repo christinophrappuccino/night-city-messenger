@@ -9,6 +9,7 @@
     ?view=scene|all|scenes|log   ?edit=1  ?new=1  ?step=identity|signal|access|behaviour|where|look
     Scenes (the Atlas, 2026-10-29): ?sc=grid  ?paint=<net id>  ?scsel=<scene id | pack uuid>  ?show=unwired|dead|…  ?contrast=1 (text under 4.5:1 → title)
     ?t=clean-light|high-contrast  ?pop=1 (1120×780 pop-out)  ?jam=1  ?h=<px> (taller frame)  ?sel=<net> (dial pick)  ?pick=bcast|scene|log|here  ?menu=net|log  ?note=1
+    ?scene=<scene id> (This scene on another one). The meters, resets, switches and saves work, in the page's own memory
 -->
 <script>
   (function () {
@@ -23,7 +24,7 @@
 </script>
 <link rel="stylesheet" href="../../styles/night-city-messenger.css">
 <link rel="stylesheet" href="../../styles/themes/admin-theme.css">
-<script src="file:///C:/Program%20Files/Foundry%20Virtual%20Tabletop/resources/app/node_modules/handlebars/dist/handlebars.min.js"></script>
+<script>document.write(`<script src="${location.protocol === 'file:' ? 'file:///C:/Program%20Files/Foundry%20Virtual%20Tabletop/resources/app/node_modules/handlebars/dist/handlebars.min.js' : '/_vendor/handlebars.js'}"><\/script>`);</script>
 <style>
   body { margin: 0; background: #333; padding: 16px; }
   .window-content { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: none; padding: 0; }
@@ -65,8 +66,10 @@ const FOLDERS = [
   { id: 'F-Heists', name: 'Heists', type: 'Scene', folder: null, sort: 3 },
 ];
 let nav = 0;
+// signal per scene (the scene flag networkSignal): below the default, above it, 0% (does not reach), several scenes for CitiNet
+const LEVELS = { S1: { CITINET: 35, ARASEC: 100 }, S2: { CORPNET: 60, DATA_POOL: 0 }, S3: { CITINET: 90 }, S7: { CITINET: 10, NOMAD: 80 }, N4: { CITINET: 50, DATA_POOL: 20 }, H0: { CORPNET: 25 } };
 const mkScene = (id, name, flags = {}, folder = null, imported = false, o = {}) => {
-  const s = { id, name, flags: clone(flags), folder: folder ? { id: `F-${folder}`, name: folder } : null, _stats: imported ? { compendiumSource: 'Compendium.cpr-maps.scenes.Scene.zzz' } : {},
+  const s = { id, name, flags: clone({ ...flags, networkSignal: LEVELS[id] || {} }), folder: folder ? { id: `F-${folder}`, name: folder } : null, _stats: imported ? { compendiumSource: 'Compendium.cpr-maps.scenes.Scene.zzz' } : {},
     navigation: !!o.nav, navOrder: o.nav ? nav++ : 0, sort: o.sort ?? 0, thumb: o.thumb || '' };
   s.getFlag = (m, k) => s.flags[k]; return s;
 };
@@ -161,6 +164,7 @@ try {
   if (Q.get('edit') === '1') tab.openTo(Q.get('sel') || 'CORPNET');
   if (Q.get('new') === '1') tab.openTo('new');
   if (Q.get('sel') && !Q.get('edit')) { tab._selId = Q.get('sel'); tab._dialSel = Q.get('sel'); }
+  if (Q.get('scene')) { tab._sceneId = Q.get('scene'); ScopePicker.set(tab.scopeId('scene'), [tab._sceneId]); }
   if (Q.get('step')) tab._step = Q.get('step');
   if (Q.get('menu')) tab._menu = Q.get('menu');
   if (Q.get('note') === '1') tab._noteOpen = true;
@@ -171,6 +175,16 @@ try {
   if (Q.get('open') === 'all') ['F-Night City', 'F-Badlands', 'F-Heists', '__unfiled__', 'pack:cpr-maps.scenes'].forEach((k) => tab._scOpen.add(k));
   const pick = { bcast: 'bcast', scene: 'scene', log: 'netlog', here: 'here' }[Q.get('pick')];
   if (pick) ScopePicker.open(tab.scopeId(pick));
+  // writes land in the page's memory, then the tab draws again (in Foundry the document hooks do that)
+  const flag = async (id, k, v) => { scenes.find((x) => x.id === id).flags[k] = v; setTimeout(paint); return { success: true }; };
+  const flagsOf = (id) => scenes.find((x) => x.id === id).flags;
+  Object.assign(networkService, {
+    setSceneSignal: (id, net, v) => { const f = { ...flagsOf(id).networkSignal }; if (v === null) delete f[net]; else f[net] = v; return flag(id, 'networkSignal', f); },
+    setSceneDefaultNetwork: (id, v) => flag(id, 'defaultNetwork', v), toggleDeadZone: (id, v) => flag(id, 'deadZone', v),
+    setSceneNetworkAvailability: (id, v) => flag(id, 'networkAvailability', { ...flagsOf(id).networkAvailability, ...v }),
+    updateNetwork: async (id, patch) => { const n = NETS.find((x) => x.id === id); for (const [k, v] of Object.entries(patch)) n[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...n[k], ...v } : v; setTimeout(paint); return { success: true, network: n }; },
+  });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-action="tabAct"]'); if (!b) return; e.preventDefault(); Promise.resolve(tab.onAct(b.dataset.op, e, b)).catch((err) => console.warn('not in this preview:', b.dataset.op, err)); });
   function paint() {
     const ctx = { activeTab: 'networks', ...tab.prepareContext() };
     document.getElementById('out').innerHTML = render(ctx);

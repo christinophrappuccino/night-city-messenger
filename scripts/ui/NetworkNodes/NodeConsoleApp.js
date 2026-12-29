@@ -97,7 +97,7 @@ export class NodeConsoleApp extends BaseApplication {
     const st = nodeStateAt(node, now);
     const up = st === 'on';
     const kind = NODE_KINDS[node.kind] || NODE_KINDS.relay;
-    const signal = up ? (net?.signalStrength ?? 0) : 0;
+    const signal = up ? (ns.signalFor?.(node.networkId, node.sceneId) ?? 0) : 0;   // where the node stands
     const scene = game.scenes?.viewed;
     const sameScene = !!scene && scene.id === node.sceneId;
     const reaches = !!ns.getAvailableNetworks().find((n) => n.id === node.networkId);

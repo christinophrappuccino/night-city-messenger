@@ -111,14 +111,14 @@ const mkThis = (Cls, props) => { const o = Object.create(Cls.prototype); for (co
 
   // this client is on NET when it gets cut: it moves to another network, then comes back
   svc._currentNetworkId = NET;
-  svc._reevaluateNodes();   // the GM's own connection follows the scene too
+  svc.syncScene();   // the GM's own connection follows the scene too
   const others = svc.getAvailableNetworks();
   if (others.length) {
     ok(switched && switched !== NET && toasts.some(([, m]) => /signal lost/.test(m)), 'the client on the cut network is moved off it, with a "signal lost" toast');
     const sw1 = switched;
-    isGM = false; svc._reevaluateNodes(); ok(switched === sw1, 'nothing changed → nothing happens (no repeat toast/switch every clock tick)'); isGM = true;
+    isGM = false; svc.syncScene(); ok(switched === sw1, 'nothing changed → nothing happens (no repeat toast/switch every clock tick)'); isGM = true;
     await svc.setNodeState(nid, 'on');
-    isGM = false; svc._reevaluateNodes(); isGM = true;
+    isGM = false; svc.syncScene(); isGM = true;
     ok(switched === NET && toasts.some(([, m]) => /is back/.test(m)), 'when the node comes back on, the client returns to it');
   } else ok(svc._nodeDead && svc._isDeadZone, 'with nothing else in reach, the client drops into the dead-zone path');
 
@@ -176,7 +176,7 @@ const mkThis = (Cls, props) => { const o = Object.create(Cls.prototype); for (co
   const css = read('styles/components/admin-panel/tab-networks.css');
   ok(css.includes('.ncm-net2-node__acts') && !/#[0-9a-f]{3,6}\b/i.test(css.slice(css.indexOf('Network nodes (2026-10-29'))), 'node rows are styled with tokens only');
   ok(read('styles/components/ncm-dialog.css').includes('.ncm-nde__sw'), 'the node dialog is styled');
-  ok(read('scripts/services/NetworkService.js').includes("The GM's connection follows the scene too"), 'the GM is moved off a cut network too (no GM exemption)');
+  ok(read('scripts/services/NetworkService.js').includes("GM's own connection follows the scene too"), 'the GM is moved off a cut network too (no GM exemption)');
   ok(read('scripts/services/TerminalService.js').includes('_nodeCutsUplink(wantedId') && read('scripts/ui/Terminal/TerminalViewerApp.js').includes("Hooks.off('updateSetting', this._onNodesChange)"), 'a terminal uplink over a cut network is LOCAL ONLY; an open terminal refreshes on a node change');
   ok(read('scripts/services/NetworkService.js').includes("from '../utils/networkNodes.js'") && tab.includes("from '../../../utils/networkNodes.js'"), 'one rules module read by the service and the tab');
 }
@@ -192,7 +192,7 @@ const mkThis = (Cls, props) => { const o = Object.create(Cls.prototype); for (co
   const mk = (over) => ({ id: 'node_kab', networkId: 'NCPD', name: 'Kabuki relay mast', kind: 'mast', sceneId: 'S1', place: 'rooftop, 4th & Kabuki', state: 'on', alert: 1, showTraffic: true,
     flavour: ['NCPD-07 keepalive'], log: [{ ts: T0 - 600000, who: 'Rache', what: 'switched on' }, { ts: T0 - 300000, who: 'GM', what: 'secret', wiped: true }], ...over });
   const fakeSvc = (node, { cur = 'NCPD', reach = true } = {}) => ({ getNode: () => N.sanitizeNode(node), getNetwork: () => net, _nowMs: () => T0,
-    getAvailableNetworks: () => (reach ? [net] : []), currentNetworkId: cur, isDeadZone: false });
+    getAvailableNetworks: () => (reach ? [net] : []), signalFor: (id, sceneId) => (sceneId === 'S1' ? net.signalStrength : 0), currentNetworkId: cur, isDeadZone: false });
   globalThis.game.scenes.viewed = { id: 'S1' };
   globalThis.game.users = Object.assign([{ active: true, isGM: false, viewedScene: 'S1' }, { active: true, isGM: false, viewedScene: 'S2' }, { active: true, isGM: true, viewedScene: 'S1' }], { activeGM: { id: 'G' } });
   let asGM = false;

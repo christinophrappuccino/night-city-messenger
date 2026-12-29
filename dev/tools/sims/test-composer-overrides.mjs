@@ -42,6 +42,7 @@ const fakeNs = {
   getNetwork: (id) => NETS.find(n => n.id === id) ?? null,
   getAllNetworks: () => NETS,
   getAvailableNetworks: () => NETS.filter(n => available.has(n.id)),
+  signalFor: (n) => (typeof n === 'string' ? NETS.find(x => x.id === n) : n)?.signalStrength ?? 0,
   isAuthenticated: () => false,
 };
 

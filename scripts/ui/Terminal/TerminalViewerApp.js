@@ -433,9 +433,9 @@ export class TerminalViewerApp extends BaseApplication {
     const canSwitch = gm || conn.allowPlayerSwitching !== false;
     const options = (this.terminalService?.getUplinkInterfaces(this.item) || []).map(i => {
       // Wired (LAN drop) = always full signal + ethernet icon; wireless reads
-      // the network's configured signalStrength (the same number the Agent
+      // the network's signal on this scene (the same number the Agent
       // viewer shows), so the bars are honest instead of decorative.
-      const signal = i.wired ? 100 : (i.network.signalStrength ?? 75);
+      const signal = i.wired ? 100 : (this.networkService?.signalFor?.(i.network) ?? 75);
       return {
         id: i.networkId,
         name: i.network.name,
@@ -613,7 +613,7 @@ export class TerminalViewerApp extends BaseApplication {
       if (isCurrent) { statusClass = 'conn'; statusLabel = 'CONNECTED'; }
       else if (isAllowed && requiresAuth) { statusClass = 'sec'; statusLabel = '<i class="fas fa-lock"></i> SECURED'; }
       else if (isAllowed) { statusClass = 'valid'; statusLabel = '<i class="fas fa-check"></i> VALID'; }
-      const signal = n.signalStrength ?? 70;
+      const signal = this.networkService?.signalFor?.(n) ?? 70;
       return {
         id: n.id, name: n.name, typeLabel: n.type || 'Subnet', signal,
         color: n.theme?.color || '#19f3f7', icon: `fas ${n.theme?.icon || 'fa-wifi'}`, theme: n.theme || null,
@@ -1766,7 +1766,11 @@ export class TerminalViewerApp extends BaseApplication {
 
   /** The player can change network from the Agent while the gate is up. */
   _setupEventSubscriptions() {
-    this.subscribe(EVENTS.NETWORK_CHANGED, () => this._recheckGate());
+    this.subscribe(EVENTS.NETWORK_CHANGED, (data) => {
+      this._recheckGate();
+      // A level set on this scene moves the uplink's bars (or cuts it at 0%). Not over a half-typed login.
+      if (data?.type === 'signal' && data.isCurrentScene && ['mailbox', 'gate'].includes(this._state)) this._debouncedRender();
+    });
   }
 
   async _onSpoofNetwork() {

@@ -63,7 +63,7 @@ ok(plain.isBroadcast === false && plain.signalDegradation === null && plain.meta
 
 // ═══ 4. Who gets garbled (dev's call) ═══
 const ms = read('scripts/services/MessageService.js');
-ok(/if \(signalStrength < 50 && !game\.user\?\.isGM\) \{\s*data\.signalDegradation = \{/.test(ms), 'only a PLAYER\'s weak-signal send is garbled — never the GM\'s');
+ok(/if \(game\.user\?\.isGM \|\|[^\n]*\) return;\s*const signal[^\n]*\s*if \(signal >= 50\) return;\s*data\.signalDegradation = \{/.test(ms), 'only a PLAYER\'s weak-signal send is garbled — never the GM\'s');
 ok(/delete sentCopy\.signalDegradation;/.test(ms), 'the sender\'s own sent copy is never garbled');
 
 console.log(`test-persist-roundtrip: ${pass} passed, ${fail} failed`);

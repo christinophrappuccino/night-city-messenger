@@ -346,7 +346,7 @@ else {
   let renders = 0;
   const appStub = {
     _activeTab: 'overview', render: () => { renders++; },
-    networkService: { getAllNetworks: () => NETS, getNetwork: (id) => NETS.find((n) => n.id === id) },
+    networkService: { getAllNetworks: () => NETS, getNetwork: (id) => NETS.find((n) => n.id === id), signalFor: (n) => n.signalStrength },
     messageService: { getQueue: () => queue.slice(), forceDeliver: async (id) => { delivered.push(id); queue.splice(queue.findIndex((q) => q.messageId === id), 1); return { success: true }; } },
     tabs: { contacts: { _sharePickerFor: async (a) => { shared = a; }, _pushGroupPickerFor: async () => {}, onViewPlayerContacts: (e, t) => { viewed = t.closest('[data-actor-id]')?.dataset.actorId; } } },
   };

@@ -452,25 +452,34 @@ export class MessageService {
       // ── Signal degradation stamping (low signal = garbled body) ──
       // A "send via" override reads that network's configured signal; otherwise
       // the sender's live connection.
-      const signalStrength = viaNetwork
-        ? (viaNetwork.signalStrength ?? 100)
-        : (networkService?.signalStrength ?? 100);
-      // Only a PLAYER's send garbles (dev's call, 2026-11-05, when E1 made this field actually stick): the GM's own
-      // sends — NPCs, broadcasts, scheduled deliveries — never do, whatever the GM's connection reads.
-      if (signalStrength < 50 && !game.user?.isGM) {
-        data.signalDegradation = {
-          originalSignal: signalStrength,
-          corruptionLevel: signalStrength < 20 ? 'heavy' : 'moderate',
-          reconstructed: false,
-          reconstructDC: signalStrength < 20 ? 18 : 13,
-          reconstructSkill: 'Electronics/Security Tech',
-        };
-      }
+      this._stampSignal(data, viaNetwork);
 
       data.network = viaNetwork?.id || networkService?.currentNetworkId || data.network || 'CITINET';
       data.timestamp = backdate || this._getTimestamp();
       delete data.networkOverride;
       delete data.backdated;
+  }
+
+  /**
+   * @private Stamp how garbled a message arrives, from the signal it goes out on NOW. Mail written with no signal is
+   * HELD, not sent, so it gets no stamp until flushQueue sends it (the first try's stamp used to stick: it arrived
+   * garbled however good the signal was by then).
+   */
+  _stampSignal(data, viaNetwork = null) {
+    const ns = game.nightcity?.networkService;
+    delete data.signalDegradation;
+    // Only a PLAYER's send garbles (dev's call, 2026-11-05, when E1 made this field actually stick): the GM's own
+    // sends — NPCs, broadcasts, scheduled deliveries — never do, whatever the GM's connection reads.
+    if (game.user?.isGM || (!viaNetwork && ns?.isDeadZone)) return;
+    const signal = (viaNetwork ? ns?.signalFor?.(viaNetwork) : ns?.signalStrength) ?? 100;
+    if (signal >= 50) return;
+    data.signalDegradation = {
+      originalSignal: signal,
+      corruptionLevel: signal < 20 ? 'heavy' : 'moderate',
+      reconstructed: false,
+      reconstructDC: signal < 20 ? 18 : 13,
+      reconstructSkill: 'Electronics/Security Tech',
+    };
   }
 
   /**
@@ -1588,6 +1597,7 @@ export class MessageService {
       let res = null;
       const held = { ...queue[i], sendKey: queue[i].sendKey || queue[i].messageId };
       delete held._queuedAt; delete held._queueReason;
+      if (Array.isArray(held._fanout) && held._fanout.length) this._stampSignal(held);   // (sendMessage stamps the rest)
       try {
         res = Array.isArray(held._fanout) && held._fanout.length ? await this._relayMessage(held) : await this.sendMessage(held);
       } catch (err) { res = { success: false, error: err.message }; }

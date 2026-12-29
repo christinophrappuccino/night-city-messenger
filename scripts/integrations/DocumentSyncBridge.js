@@ -119,10 +119,10 @@ export class DocumentSyncBridge {
       })
     );
     // The FIRST save of a world setting creates it (createSetting, not updateSetting). For the directory that is the
-    // GM's first contact — the one every other client would otherwise miss.
+    // GM's first contact, for the networks the first one made or edited — which every other client would otherwise miss.
     this._hookIds.push(
       Hooks.on('createSetting', (setting) => {
-        if (setting?.key === `${MODULE_ID}.masterContacts`) this._onSettingUpdate(setting);
+        if (['masterContacts', 'customNetworks', 'coreNetworkOverrides'].some((k) => setting?.key === `${MODULE_ID}.${k}`)) this._onSettingUpdate(setting);
       })
     );
 
@@ -156,6 +156,18 @@ export class DocumentSyncBridge {
     if (!ncmFlags) return; // Not our data, ignore
 
     const isCurrentScene = scene.id === canvas.scene?.id;
+
+    // This client is on that scene: its connection follows FIRST, so every listener below reads the new state.
+    // (Until 2026-12-29 only the GM's own client did — players on the scene kept their signal in a dead zone.)
+    if (scene.id === game.scenes?.viewed?.id && ['networkAvailability', 'deadZone', 'defaultNetwork', 'networkSignal'].some((k) => k in ncmFlags)) {
+      game.nightcity?.networkService?.syncScene?.();
+    }
+
+    // Signal of a network set for this scene (or put back to its default)
+    if ('networkSignal' in ncmFlags) {
+      log.debug(`SyncBridge: Network signal changed on ${scene.name} by user ${userId}`);
+      this._eventBus.emit(EVENTS.NETWORK_CHANGED, { sceneId: scene.id, isCurrentScene, type: 'signal', source: 'document-sync', changedBy: userId });
+    }
 
     // Network availability changed
     if ('networkAvailability' in ncmFlags) {
@@ -436,10 +448,9 @@ export class DocumentSyncBridge {
     switch (settingName) {
       case 'customNetworks':
         log.debug('SyncBridge: Custom networks setting changed');
-        // Rebuild network cache on all clients
+        // Rebuild network cache on all clients, then match this client to it (deleted, or its default signal is now 0)
         game.nightcity?.networkService?._buildNetworkCache?.();
-        // Sync live signal if current network was affected (Sprint 6)
-        this._syncSignalStrength();
+        game.nightcity?.networkService?.syncScene?.();
         this._eventBus.emit(EVENTS.NETWORK_CHANGED, {
           source: 'document-sync',
           settingChanged: 'customNetworks',
@@ -450,8 +461,7 @@ export class DocumentSyncBridge {
         log.debug('SyncBridge: Core network overrides changed');
         // Rebuild network cache on all clients (merges overrides onto core defs)
         game.nightcity?.networkService?._buildNetworkCache?.();
-        // Sync live signal if current network was affected (Sprint 6)
-        this._syncSignalStrength();
+        game.nightcity?.networkService?.syncScene?.();
         this._eventBus.emit(EVENTS.NETWORK_CHANGED, {
           source: 'document-sync',
           settingChanged: 'coreNetworkOverrides',
@@ -489,27 +499,6 @@ export class DocumentSyncBridge {
         // Generic setting change — could be module config
         log.debug(`SyncBridge: Setting ${settingName} changed`);
         break;
-    }
-  }
-
-  /**
-   * After cache rebuild, sync the live _signalStrength on this client
-   * if the current network's signal was changed by the GM.
-   * This ensures the Message Viewer's signal bar updates in real-time
-   * when the GM adjusts signal from the admin panel.
-   * @private
-   */
-  static _syncSignalStrength() {
-    const ns = game.nightcity?.networkService;
-    if (!ns) return;
-
-    const currentId = ns.currentNetworkId;
-    if (!currentId) return;
-
-    const refreshed = ns.getNetwork(currentId);
-    if (refreshed && typeof refreshed.signalStrength === 'number') {
-      ns._signalStrength = refreshed.signalStrength;
-      log.debug(`SyncBridge: Signal synced to ${refreshed.signalStrength}% for ${currentId}`);
     }
   }
 }

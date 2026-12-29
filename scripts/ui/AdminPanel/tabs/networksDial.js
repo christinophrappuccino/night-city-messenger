@@ -14,9 +14,9 @@
 
 /** Segments in one meter. */
 export const DIAL_SEGS = 20;
-/** The crowd of faces rides the level but stays inside the meter (percent of its height). */
+/** The crowd of faces rides the level but stays inside the meter, under the Default / Set here tag (percent of its height). */
 export const CROWD_MIN = 6;
-export const CROWD_MAX = 66;
+export const CROWD_MAX = 50;
 
 const clampPct = (v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 
@@ -94,8 +94,8 @@ export function accessWords(sec = {}, dcFor = (s) => Number(s?.bypassDC) || 15) 
 
 /**
  * The dial view-model.
- * @param {Array<{id, name, on, isGlobal, isDefault, players:Array, level:number}>} rows
- *        `level` = the network's configured signal (kept through a dead zone).
+ * @param {Array<{id, name, on, isGlobal, isDefault, players:Array, level:number, own:boolean, def:number}>} rows
+ *        `level` = its signal on this scene (kept through a dead zone); `own` = the scene set it; `def` = the network's default.
  * @param {{sel?: string|null, jam?: boolean}} o
  * @returns {{cols: Array, picked: object|null, startName: string, liveCount: number}}
  */
@@ -111,7 +111,8 @@ export function buildDial(rows, o = {}) {
       ...r, level, sel: !!pick && r.id === pick.id,
       segs: dialSegments(level), pctLabel: jam ? '—' : String(level), pctUnit: jam ? '' : '%',
       quality, qtone: qualityTone(quality), atone: accessTone(r.access?.cls), crowdAt: crowdBottom(level),
-      canStart: r.on && !jam, playerCount: players.length, nobody: !players.length,
+      canStart: r.on && !jam && (level > 0 || !!r.isDefault),   // 0% does not reach: nobody can start on it
+      playerCount: players.length, nobody: !players.length,
     };
   });
   const start = list.find((r) => r.isDefault);
@@ -119,6 +120,6 @@ export function buildDial(rows, o = {}) {
     cols, jam,
     picked: pick ? cols.find((c) => c.id === pick.id) : null,
     startName: start?.name || '',
-    liveCount: jam ? 0 : list.filter((r) => r.on).length,
+    liveCount: jam ? 0 : list.filter((r) => r.on && clampPct(r.level) > 0).length,
   };
 }

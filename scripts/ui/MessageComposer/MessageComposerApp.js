@@ -342,6 +342,7 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
     // echoes of other users' switches carry source:'socket' and don't move us.
     this._netChangedHandle = this.eventBus?.on?.(EVENTS.NETWORK_CHANGED, (data) => {
       if (data?.source === 'socket' || !this.rendered || this._sending) return;
+      if (data?.type === 'signal' && !data.isCurrentScene) return;   // a level set on a scene we are not on
       this.render();
     }) ?? null;
   }
@@ -551,7 +552,7 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
     if (game.user.isGM && this.sendNetworkId && !viaNetwork) this.sendNetworkId = null; // network deleted
     const network = viaNetwork || ns?.currentNetwork;
     const isDeadZone = viaNetwork ? false : (ns?.isDeadZone ?? false);
-    const signalStrength = viaNetwork ? (viaNetwork.signalStrength ?? 100) : (ns?.signalStrength ?? 100);
+    const signalStrength = viaNetwork ? (ns?.signalFor?.(viaNetwork) ?? 100) : (ns?.signalStrength ?? 100);
     const networkName = isDeadZone ? 'DEAD ZONE' : (network?.name?.toUpperCase() || 'OFFLINE');
     const networkThemeColor = isDeadZone ? null : (network?.theme?.color || null);
 
@@ -909,6 +910,7 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
     const availableIds = new Set((ns.getAvailableNetworks?.() ?? []).map(n => n.id));
     const base = (net) => {
       const kind = TYPE_LABELS[net.type] ? net.type : 'custom';
+      const signal = ns.signalFor?.(net) ?? 75;   // on this client's scene
       return {
         id: net.id,
         name: net.name,
@@ -916,8 +918,8 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
         typeLabel: TYPE_LABELS[kind],
         theme: net.theme || {},
         color: net.theme?.color ?? '#19f3f7',
-        signalStrength: net.signalStrength ?? 75,
-        inRange: availableIds.has(net.id) && (net.signalStrength ?? 75) > 0,
+        signalStrength: signal,
+        inRange: availableIds.has(net.id) && signal > 0,
       };
     };
     const all = ns.getAllNetworks?.() ?? [];
@@ -3675,7 +3677,7 @@ export class MessageComposerApp extends foundry.applications.api.HandlebarsAppli
       const stream = el.querySelector('[data-id="send-stream"]');
       if (stream) {
         const encLabel = this.encryptionEnabled ? `ICE DV${this.encryptionDV}` : 'NONE';
-        const sig = viaNet ? (viaNet.signalStrength ?? 100) : (this.networkService?.signalStrength ?? 100);
+        const sig = viaNet ? (this.networkService?.signalFor?.(viaNet) ?? 100) : (this.networkService?.signalStrength ?? 100);
         stream.innerHTML = `PKT 0x${Math.random().toString(16).slice(2, 6).toUpperCase()} → NODE_${String(Math.floor(Math.random() * 20)).padStart(2, '0')} → RELAY<br>ENC: ${encLabel} · SIG: ${sig}% · PRI: ${this.priority.toUpperCase()}<br>ROUTE: LOCAL → ${netName}_CORE → DEST`;
       }
 

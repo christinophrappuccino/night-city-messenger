@@ -3,7 +3,7 @@
 //   1. the pure rules (tabs/networksDial.js): quality words, segments, crowd height,
 //      pointer → percent, keys, the access sentence, the dial view-model
 //   2. the REAL NetworksTab scene context + ops (pick, start flag, broadcast-to, on/off, dead zone)
-//   3. the drag: DOM-only while moving, ONE updateNetwork({signalStrength}) on release;
+//   3. the drag: DOM-only while moving, ONE setSceneSignal (this scene only) on release;
 //      keys debounce to one write; a dead zone locks the meters
 //   4. a REAL Handlebars render; CSS (tokens, network colour toward text on clean-light,
 //      reduced motion, button resets, no prefix collision)
@@ -65,6 +65,7 @@ const NETS = [
 const calls = [];
 const networkService = {
   getAllNetworks: () => NETS, getNetwork: (id) => NETS.find((n) => n.id === id) || null, getAvailableNetworks: () => NETS.filter((n) => n.availability.global),
+  async setSceneSignal(sceneId, id, v) { calls.push(['signal', sceneId, id, v]); const f = scenes.find((x) => x.id === sceneId).flags[MODULE_ID]; f.networkSignal = { ...(f.networkSignal || {}) }; if (v === null) delete f.networkSignal[id]; else f.networkSignal[id] = v; return { success: true }; },
   async updateNetwork(id, d) { calls.push(['update', id, clone(d)]); const i = NETS.findIndex((n) => n.id === id); NETS[i] = merge(NETS[i], d); return { success: true }; },
   async setSceneNetworkAvailability(sceneId, patch) { calls.push(['avail', sceneId, clone(patch)]); const s = scenes.find((x) => x.id === sceneId); s.flags[MODULE_ID].networkAvailability = { ...(s.flags[MODULE_ID].networkAvailability || {}), ...patch }; },
   async setSceneDefaultNetwork(sceneId, id) { calls.push(['default', sceneId, id]); scenes.find((x) => x.id === sceneId).flags[MODULE_ID].defaultNetwork = id; },
@@ -134,7 +135,7 @@ await tab.onAct('sceneDead', {}, el({ sceneId: 'S1' }));
   const locked = { dataset: { networkId: 'WAT' }, classList: { contains: (c) => c === 'is-locked' }, addEventListener: () => { throw new Error('a locked meter must not be wired'); } };
   const root = { querySelectorAll: (sel) => (sel === '.ncm-net2-dialm[data-network-id]' ? [meter, locked] : []), querySelector: () => null };
   tab._wireDialMeters(root);
-  const writes = () => calls.filter((c) => c[0] === 'update').length;
+  const writes = () => calls.filter((c) => c[0] === 'signal').length;
   const w0 = writes(), r0 = renders;
   handlers.pointerdown({ button: 0, clientY: 200 - 79, preventDefault() {} });           // 50%
   docH.pointermove({ clientY: 200 - 158 * 0.3 });                                         // 30%
@@ -143,7 +144,7 @@ await tab.onAct('sceneDead', {}, el({ sceneId: 'S1' }));
   ok(meter.classList.has('is-drag') && thumb.style.bottom === '25%' && pctB.textContent === '25' && q.textContent === 'Weak' && crowd.style.bottom === '25%' && attrs['aria-valuenow'] === '25', 'the drag paints the thumb, number, quality, faces and aria');
   ok(segEls.filter((s) => s.classList.has('is-lit')).length === 5 && segEls[4].classList.has('is-top') && !segEls[5].classList.has('is-lit'), 'the drag lights the segments the template would');
   await docH.pointerup();
-  ok(writes() === w0 + 1 && calls.at(-1).join() === 'update,CITI,[object Object]' && calls.at(-1)[2].signalStrength === 25 && !meter.classList.has('is-drag') && !docH.pointermove, 'release: ONE updateNetwork({signalStrength}) and the listeners come off');
+  ok(writes() === w0 + 1 && calls.at(-1).join() === 'signal,S1,CITI,25' && !calls.some((c) => c[0] === 'update') && !meter.classList.has('is-drag') && !docH.pointermove, 'release: ONE write, for this scene, never the network itself; the listeners come off');
   // keys: several presses, one write
   const realSet = globalThis.setTimeout; const timers = [];
   globalThis.setTimeout = (f) => { timers.push(f); return timers.length; };
@@ -152,8 +153,19 @@ await tab.onAct('sceneDead', {}, el({ sceneId: 'S1' }));
   handlers.keydown(ev('ArrowUp')); handlers.keydown(ev('ArrowUp')); handlers.keydown(ev('ArrowUp', true));
   ok(attrs['aria-valuenow'] === '37' && writes() === w0 + 1, 'arrow keys paint at once (25 → 37)…');
   for (const f of timers) if (f) await f();
-  ok(writes() === w0 + 2 && calls.at(-1)[2].signalStrength === 37, '…and write once when they stop');
+  ok(writes() === w0 + 2 && calls.at(-1).join() === 'signal,S1,CITI,37', '…and write once when they stop');
   globalThis.setTimeout = realSet;
+  // what the screen says about it
+  sc = tab.prepareContext().net2.scene;
+  ok(col('CITI').own && col('CITI').level === 37 && col('CITI').def === 82 && !col('WAT').own && col('WAT').level === 55, 'the column: set here (37, default 82); the others follow their default');
+  let det = tab._detailContext(NETS[0], scenes, []);
+  ok(det.sigRows.map((r) => `${r.name}:${r.level}/${r.def}/${r.tone}`).join() === 'Night Market:37/82/attn' && !tab._detailContext(NETS[1], scenes, []).sigRows.length, 'a network lists the scenes with their own level');
+  await tab.onAct('sigReset', {}, el({ sceneId: 'S1', networkId: 'CITI' }));
+  sc = tab.prepareContext().net2.scene;
+  ok(calls.at(-1).join() === 'signal,S1,CITI,' && !col('CITI').own && col('CITI').level === 82, 'reset: back to the default');
+  await networkService.setSceneSignal('S1', 'CITI', 0); sc = tab.prepareContext().net2.scene;
+  ok(col('CITI').reach === 'Not here — 0% signal' && !col('CITI').canStart && sc.foot.find((p) => p.name === 'V').isAway, '0%: it does not reach this scene, and says so');
+  await networkService.setSceneSignal('S1', 'CITI', 37);
   const before = writes(); handlers.keydown(ev('x'));
   ok(writes() === before, 'other keys do nothing');
 }
@@ -177,8 +189,7 @@ else {
   H.registerPartial('modules/night-city-messenger/templates/partials/countermeasure-override.hbs', read('templates/partials/countermeasure-override.hbs'));
   const render = H.compile(tpl);
   // back to the opening state (the op/drag checks above moved things)
-  NETS.find((n) => n.id === 'CITI').signalStrength = 82;
-  Object.assign(scenes[0].flags[MODULE_ID], { defaultNetwork: 'WAT', networkAvailability: { WAT: true, ARA: true, DARK: false } });
+  Object.assign(scenes[0].flags[MODULE_ID], { networkSignal: {}, defaultNetwork: 'WAT', networkAvailability: { WAT: true, ARA: true, DARK: false } });
   tab._view = 'scene'; tab._dialSel = 'ARA';
   const html = render({ activeTab: 'networks', ...tab.prepareContext() });
   if (process.env.NCM_DUMP) fs.writeFileSync(`${process.env.NCM_DUMP}/networks-dial.html`, html);
@@ -230,7 +241,7 @@ ok(!/\{\{(sub|gt|lower|concat)\b|\(gt |\(lower |\(concat /.test(dialTpl), 'the d
 ok(!/\.\.\/\.\.\//.test(dialTpl), 'no deep ../ (it uses @root)');
 for (const op of new Set([...dialTpl.matchAll(/data-op="([a-zA-Z]+)"/g)].map((m) => m[1]))) ok(new RegExp(`case '${op}'`).test(js), `onAct handles "${op}"`);
 ok(/_wireDialMeters\(el\)/.test(js) && !/_wireSignalSliders/.test(js), 'onRender wires the dial; the old slider wiring is gone');
-ok(/pointerup[\s\S]{0,40}up\b/.test(js) && /updateNetwork\?\.\(m\.dataset\.networkId, \{ signalStrength: pct \}\)/.test(js), 'the write is updateNetwork({signalStrength}) — the same path the slider used');
+ok(/pointerup[\s\S]{0,40}up\b/.test(js) && /setSceneSignal\?\.\(sceneId, m\.dataset\.networkId, pct\)/.test(js), 'the write is setSceneSignal: this scene, not the network');
 const css = read('styles/components/admin-panel/tab-networks.css');
 const dialCss = css.slice(css.indexOf('THIS SCENE — the RADIO DIAL'));
 for (const c of new Set([...(dialTpl + js).matchAll(/ncm-net2-dial[a-z0-9_-]*/g)].map((m) => m[0]).filter((x) => !x.endsWith('-') && !x.endsWith('--')))) ok(dialCss.includes(`.${c}`), `.${c} is styled`);

@@ -9,6 +9,8 @@
  * the sims drive it directly.
  */
 
+import { resolveSignal } from './sceneSignal.js';
+
 /**
  * Need kinds → { weight, group }. Higher weight = higher in the list; `group`
  * is the filter chip it counts under (mail / sec / money / setup).
@@ -123,10 +125,10 @@ export function barList(pct) {
 
 /**
  * The networks that reach a scene: global ones, ones listing the scene, and the
- * scene's own availability map (by id or name). Disabled networks are left out.
- * A dead zone reaches nothing.
+ * scene's own availability map (by id or name). Disabled networks are left out, and
+ * so is one at 0% on the scene. A dead zone reaches nothing.
  * @param {Array<{id,name,signalStrength?,enabled?,availability?}>} nets
- * @param {{id: string, deadZone?: boolean, availability?: object}} scene
+ * @param {{id: string, deadZone?: boolean, availability?: object, signals?: object}} scene  signals = its own levels (sceneSignal.js)
  */
 export function sceneNetworks(nets, scene) {
   if (!scene || scene.deadZone) return [];
@@ -135,7 +137,8 @@ export function sceneNetworks(nets, scene) {
     .filter((n) => n && n.enabled !== false)
     .filter((n) => n.availability?.global || (n.availability?.scenes || []).includes(scene.id)
       || avail[n.id] === true || (n.name && avail[n.name] === true))
-    .map((n) => ({ id: n.id, name: n.name || n.id, signal: Number(n.signalStrength ?? 75) || 0 }));
+    .map((n) => ({ id: n.id, name: n.name || n.id, signal: resolveSignal(scene.signals, n) }))
+    .filter((n) => n.signal > 0);
 }
 
 const escT = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

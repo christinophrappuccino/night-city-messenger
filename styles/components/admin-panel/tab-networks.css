@@ -586,7 +586,7 @@
 /* switched off here */
 .ncm-admin-panel .ncm-net2-dialcol.is-off .ncm-net2-dialm, .ncm-admin-panel .ncm-net2-dialcol.is-off .ncm-net2-dialside { opacity: .35; }
 .ncm-admin-panel .ncm-net2-dialcol.is-off .ncm-net2-dialnm { color: var(--ncm-text-label); }
-.ncm-admin-panel .ncm-net2-dialcol.is-off::after { content: 'off here'; position: absolute; left: 50%; top: 96px; transform: translateX(-50%) rotate(-8deg); padding: 1px 6px; pointer-events: none;
+.ncm-admin-panel .ncm-net2-dialcol.is-off::after { content: 'off here'; position: absolute; left: 50%; top: 124px; transform: translateX(-50%) rotate(-8deg); padding: 1px 6px; pointer-events: none;
   font: 700 10px var(--ncm-font-display); letter-spacing: .12em; text-transform: uppercase; color: var(--ncm-text-label); border: 1px solid var(--ncm-border-active); background: var(--ncm-bg-pane, var(--ncm-bg-base)); }
 
 /* dead zone: every meter dark, a hatch over them (the levels are kept) */
@@ -1028,3 +1028,41 @@
 .ncm-admin-panel .ncm-net2 .ncm-net2-attb .ncm-net2-atsel select { max-width: 132px; }
 .ncm-admin-panel .ncm-net2 .ncm-net2-attb .ncm-net2-atmode > button { padding: 0 9px !important; }
 .ncm-admin-panel .ncm-tabhd__end .ncm-net2-atcnt { margin-left: 0; }
+
+/* ═══ Signal per scene (2026-12-29): the network's default, or a level this scene sets ═══ */
+/* Default / Set here, under the quality word */
+.ncm-admin-panel .ncm-net2-dialsrc { display: flex; align-items: center; gap: 3px; height: 18px; margin-top: 3px; white-space: nowrap; }
+.ncm-admin-panel .ncm-net2-dialsrc__t { font: 11px/16px var(--ncm-font-body); color: var(--ncm-text-label); }
+.ncm-admin-panel .ncm-net2-dialsrc__t.is-own { padding: 0 5px; border: 1px solid color-mix(in srgb, var(--ncm-act) 55%, transparent); border-radius: 2px; font-weight: 600; line-height: 14px;
+  color: color-mix(in oklab, var(--ncm-act) 55%, var(--ncm-text-heading)); background: color-mix(in srgb, var(--ncm-act) 10%, transparent); }
+.ncm-admin-panel .ncm-net2 button.ncm-net2-dialreset { appearance: none; flex: 0 0 auto; display: inline-grid; place-items: center; width: 18px !important; height: 18px !important; min-height: 0 !important;
+  margin: 0 !important; padding: 0 !important; border: 1px solid transparent !important; border-radius: 2px !important; background: transparent !important; box-shadow: none !important; color: var(--ncm-text-label) !important; cursor: pointer; }
+.ncm-admin-panel .ncm-net2 button.ncm-net2-dialreset i { margin: 0 !important; font-size: 10px; line-height: 1; }
+.ncm-admin-panel .ncm-net2 button.ncm-net2-dialreset:hover { color: var(--ncm-act) !important; border-color: color-mix(in srgb, var(--ncm-act) 45%, transparent) !important; }
+.ncm-admin-panel .ncm-net2 button.ncm-net2-dialreset:focus-visible { outline: 1px solid var(--ncm-act); outline-offset: 1px; }
+/* the default level on the meter: a slot cut through it with a bright dashed line */
+.ncm-admin-panel .ncm-net2-dialdef { position: absolute; left: -3px; right: -3px; height: 5px; margin-bottom: -2.5px; pointer-events: none; background: var(--ncm-bg-pane, var(--ncm-bg-base)); }
+.ncm-admin-panel .ncm-net2-dialdef::before { content: ''; position: absolute; left: 0; right: 0; top: 2px; border-top: 1px dashed var(--ncm-text-heading); }
+/* Picked panel */
+.ncm-admin-panel .ncm-net2-dialread__barw { grid-column: 1 / -1; position: relative; display: block; }
+.ncm-admin-panel .ncm-net2-dialread__barw .ncm-net2-dialread__bar { display: block; }
+.ncm-admin-panel .ncm-net2-dialread__def { position: absolute; top: 1px; bottom: -3px; width: 0; border-left: 1px dashed var(--ncm-text-heading); }
+.ncm-admin-panel .ncm-net2-dialkv__def { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.ncm-admin-panel .ncm-net2-dialkv__def b { font: 700 12px var(--ncm-font-mono); color: var(--ncm-text-heading); }
+.ncm-admin-panel .ncm-net2-dialkv__note { font-weight: 400; color: var(--ncm-text-label); }
+.ncm-admin-panel .ncm-net2 .ncm-net2-dialkv__def button.ncm-net2-link { font-size: 11.5px !important; white-space: nowrap; }
+/* Edit > Signal */
+.ncm-admin-panel .ncm-net2-signote { display: flex; gap: 8px; align-items: baseline; margin-bottom: 9px; padding: 7px 10px; border: 1px solid var(--ncm-border); border-radius: 2px; background: var(--ncm-bg-card); font: 13px/1.45 var(--ncm-font-body); color: var(--ncm-text-primary); }
+.ncm-admin-panel .ncm-net2-signote > i { color: var(--ncm-act); font-size: 11px; }
+.ncm-admin-panel .ncm-net2-signote b { color: var(--ncm-text-heading); }
+/* All networks > detail */
+.ncm-admin-panel .ncm-net2-sigrows { display: grid; }
+.ncm-admin-panel .ncm-net2-sigrow { --q: var(--ncm-good); display: grid; grid-template-columns: minmax(0, 1fr) 110px 38px 18px; gap: 10px; align-items: center; padding: 3px 0; border-bottom: 1px dashed color-mix(in srgb, var(--ncm-border) 60%, transparent); }
+.ncm-admin-panel .ncm-net2-sigrow:last-child { border-bottom: 0; }
+.ncm-admin-panel .ncm-net2-sigrow.is-attn { --q: var(--ncm-attn); }
+.ncm-admin-panel .ncm-net2-sigrow.is-bad { --q: var(--ncm-bad); }
+.ncm-admin-panel .ncm-net2 .ncm-net2-sigrow button.ncm-net2-sigrow__nm { font-size: 13px !important; color: var(--ncm-text-heading) !important; text-align: left; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ncm-admin-panel .ncm-net2-sigrow__bar { position: relative; height: 5px; border-radius: 1px; background: color-mix(in srgb, var(--q) 16%, var(--ncm-bg-card)); }
+.ncm-admin-panel .ncm-net2-sigrow__bar > span { display: block; height: 100%; border-radius: 1px; background: var(--q); }
+.ncm-admin-panel .ncm-net2-sigrow__bar > i { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed var(--ncm-text-heading); }
+.ncm-admin-panel .ncm-net2-sigrow > b { font: 12px var(--ncm-font-mono); color: var(--ncm-text-heading); text-align: right; }

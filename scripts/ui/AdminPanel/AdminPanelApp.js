@@ -1215,8 +1215,8 @@ export class AdminPanelApp extends BaseApplication {
 
     // Networks — with overview activity logging
     this.subscribe(EVENTS.NETWORK_CHANGED, (data) => {
-      // a node changed (utils/networkNodes.js) — not a switch: refresh, never log "switched to Unknown"
-      if (data?.type === 'nodes') return this._refreshIfTab('networks', 'overview');
+      // a node (utils/networkNodes.js) or a scene's signal changed — not a switch: refresh, never log "switched to Unknown"
+      if (data?.type === 'nodes' || data?.type === 'signal') return this._refreshIfTab('networks', 'overview');
       const netName = data?.networkName || data?.networkId || 'Unknown';
       this.tabs.overview.logActivity('net', 'wifi',
         `Network switched to <span class="ncm-ov-hl--green">${h(netName)}</span>`,
