@@ -3,7 +3,7 @@
 All notable changes to Night City Messenger. Versions follow `MAJOR.MINOR.PATCH`:
 patch = fixes, minor = new features, major = breaking changes.
 
-## [Unreleased]
+## [2.6.3] — 2026-12-29
 
 ### Added
 - **Network signal per scene.** Admin → Networks → This scene: the meters now set the signal for that scene only. A scene without its own level uses the network's default, so existing worlds don't change. A network's page lists the scenes with their own level, and the default is in the network editor's Signal step.
