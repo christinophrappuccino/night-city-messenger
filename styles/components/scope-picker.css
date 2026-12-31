@@ -31,6 +31,11 @@
   .ncm-scope-pop .chip .n { font: 10px var(--ncm-font-mono); color: var(--ncm-text-muted); }
   .ncm-scope-pop .chip.on { border-color: var(--ncm-secondary); color: var(--ncm-text-primary); }
   .ncm-scope-pop .chip.on .n { color: var(--ncm-secondary); }
+  /* Many groups: fitChips() (scopePicker.js) hides the chips past row two; opened, they scroll in their own box. */
+  .ncm-scope-pop .chip[hidden] { display: none !important; }
+  .ncm-scope-pop .chip .l { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ncm-scope-pop .chips.is-all { max-height: 150px; overflow-x: hidden; overflow-y: auto; }
+  .ncm-scope-pop .chip.more { background: none; border-style: dashed; color: var(--ncm-secondary); }
   .ncm-scope-pop .list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
   .ncm-scope-pop .gh { position: sticky; top: 0; z-index: 1; padding: 4px 10px; background: var(--ncm-bg-surface); border-bottom: 1px solid var(--ncm-border);
     font: 700 10px var(--ncm-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--ncm-text-secondary); display: flex; }

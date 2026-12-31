@@ -8,6 +8,9 @@
   in <title> whether the body-mounted popover shows the picks (checked rows, the Picked chip, the footer count) WITHOUT
   being closed and reopened. Written for the 2026-10-28 report "selecting works but it doesn't appear checked":
   the host's callback re-rendered the button, never the popover.
+  Second half (Aegaeon's group, 2026-12-30): 502 scenes in 34 folders, measured. The folder chips left the results no
+  height, so a search found scenes nobody could see or click. ?show=open|search|more leaves that picker open to look at;
+  ?t=clean-light|high-contrast.
   Serve it (node dev/tools/serve-mockups.cjs) — a file:// page cannot import the module.
     http://127.0.0.1:8123/dev/mockups/scope-picker-probe.html   → title: "OK …" or "FAIL …"
 -->
@@ -29,6 +32,7 @@
   const ok = (c, m) => out.push((c ? 'ok ' : 'FAIL ') + m);
   try {
     const { ScopePicker } = await import('../../scripts/utils/scopePicker.js');
+    await new Promise((r) => (document.readyState === 'complete' ? r() : addEventListener('load', r)));
     const host = document.getElementById('host');
     const items = [{ id: 'a', name: 'Arasaka', group: 'Corporate' }, { id: 'b', name: 'Biotechnica', group: 'Corporate' }, { id: 'c', name: 'CitiNet', group: 'Public' }];
     let renders = 0;
@@ -54,9 +58,45 @@
     await new Promise((r) => setTimeout(r, 80));
     ok(ScopePicker.value('p1').join() === 'c' && pop().querySelectorAll('.row.on').length === 1 && pop().querySelector('[data-v="c"]').classList.contains('on'), 'unpicking clears that row\'s check');
     ok(renders === 4, `the host re-rendered once per change (${renders})`);
+    ScopePicker.close('p1'); ScopePicker.after();
+
+    // ── many folders ──
+    const Q = new URLSearchParams(location.search), show = Q.get('show');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    if (Q.get('t')) host.dataset.ncmAdminTheme = Q.get('t');
+    await document.fonts.ready;
+    const FOLDERS = ['Streets and Alleys', 'Multilevel', 'Corp Small Building', 'Afterlife Rooms', '1. Guarding the Pearly Gates', 'Danse Macabre', '#23 - Prison', 'Docks and Warehouses', 'Bars and Clubs', 'Fragmaps Free (Metric)', '3. Avery Manor - Climbing Trees', 'Modern Maps'];
+    for (let i = FOLDERS.length; i < 34; i++) FOLDERS.push('Folder ' + i);
+    const scenes = Array.from({ length: 502 }, (_, i) => ({ id: 's' + i, name: i < 2 ? `Dystopian City Street - ${i ? 'Night' : 'Day'}` : 'Map ' + i, group: i < 2 ? FOLDERS[0] : FOLDERS[i % 34], icon: 'fa-map' }));
+    const paint2 = () => { host.innerHTML = ScopePicker.html('p2', { items: scenes, nouns: 'scenes', noun: 'scene', icon: 'fa-map', pinned: [{ id: 'v', name: 'Dangerous Alley', icon: 'fa-location-crosshairs', meta: 'The scene you are viewing' }] }); ScopePicker.after(); };
+    ScopePicker.on('p2', paint2); ScopePicker.set('p2', ['v']); paint2();
+    click(host.querySelector('[data-scope-btn="p2"]')); await wait(80);
+    const pop2 = () => document.querySelector('[data-scope-pop="p2"]'), list = () => pop2().querySelector('.list');
+    const bands = () => new Set([...pop2().querySelectorAll('.chip:not([hidden])')].map((c) => c.offsetTop)).size;
+    const search = (v) => { const i = pop2().querySelector('input'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
+    const seen = (row) => { const b = row.getBoundingClientRect(); return document.elementFromPoint(b.x + 60, b.y + b.height / 2)?.closest('.row') === row; };
+    ok(bands() === 2 && /^\+\d+ more$/.test(pop2().querySelector('.more')?.textContent || ''), `34 folders: two rows of chips and "${pop2().querySelector('.more')?.textContent}"`);
+    ok(list().clientHeight > 200, `34 folders: the list has room (${list().clientHeight}px)`);
+    click(pop2().querySelector('.more'));
+    ok(pop2().querySelectorAll('.chip:not([hidden])').length === 36 && list().clientHeight > 120 && pop2().offsetHeight <= 402, `all folders opened: the list keeps ${list().clientHeight}px`);
+    click([...pop2().querySelectorAll('.chip')].find((c) => c.dataset.c === 'g:Folder 33'));
+    ok(bands() <= 2 && [...pop2().querySelectorAll('.chip.on')].some((c) => !c.hidden && c.dataset.c === 'g:Folder 33'), 'a far folder picked: folded again, the picked one in sight');
+    click(pop2().querySelector('[data-c="all"]')); list().scrollTop = 900; search('dystopian city st');
+    const hits = [...pop2().querySelectorAll('.list .row')];
+    ok(hits.length === 2 && hits.every(seen) && list().scrollTop === 0, 'a search: both matches are on screen and clickable, from the top');
+    // near the bottom of the screen it opens upward, and stays on its button while a search makes it shorter
+    search(''); ScopePicker.close('p2'); ScopePicker.after(); const pad = document.body.style.paddingTop; document.body.style.paddingTop = (innerHeight - 90) + 'px'; paint2();
+    click(host.querySelector('[data-scope-btn="p2"]')); await wait(80);
+    const gap = () => Math.round(host.querySelector('[data-scope-btn="p2"]').getBoundingClientRect().top - pop2().getBoundingClientRect().bottom);
+    const g0 = gap(); search('dystopian city st'); const g1 = gap(); search(''); const g2 = gap();
+    if (innerHeight >= 700) ok(g0 === 4 && g1 === 4 && g2 === 4, `opened upward: stays on its button (${g0} / ${g1} / ${g2}px)`);
+    ScopePicker.close('p2'); ScopePicker.after(); document.body.style.paddingTop = pad; paint2();
+    click(host.querySelector('[data-scope-btn="p2"]')); await wait(80); search('dystopian city st');
+    if (!show) { click(pop2().querySelector('[data-v="s1"]')); await wait(80); ok(ScopePicker.value('p2').join() === 's1' && !pop2() && /Night/.test(host.textContent), 'a click on a result picks it and closes'); }
+    else { if (show !== 'search') search(''); if (show === 'more') click(pop2().querySelector('.more')); }
   } catch (e) { out.push('FAIL ' + e.message); }
   document.title = (out.some((l) => l.startsWith('FAIL')) ? 'FAIL ' : 'OK ') + out.join(' | ');
-  document.body.insertAdjacentHTML('beforeend', `<pre style="color:#ddd;font:12px monospace">${document.title.replace(/ \| /g, '\n')}</pre>`);
+  document.body.insertAdjacentHTML('beforeend', `<pre style="margin-top:460px;color:#ddd;font:12px monospace">${document.title.replace(/ \| /g, '\n')}</pre>`);
 </script>
 </body>
 </html>

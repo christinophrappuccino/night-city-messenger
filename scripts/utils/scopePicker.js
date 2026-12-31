@@ -6,6 +6,8 @@
  *
  * A chip-button that opens an anchored popover:
  *   search · chips (All · Has activity · Picked · one per group, with counts)
+ *     two rows of chips at most, the rest behind "+N more" (a world can have dozens of scene folders); while searching,
+ *     only the groups with a match, counting matches
  *   grouped list (sticky group heads; rows sort by activity, then A–Z)
  *   pinned rows on top (e.g. "Everyone online") for targets that are not a thing
  *   multi mode: checkboxes + "Only" per row + Clear / Done
@@ -29,7 +31,7 @@
  * Styles: styles/components/scope-picker.css (ncm-scope-*, tokens only).
  */
 
-const S = {};      // id → { value:[], open, q, chip }
+const S = {};      // id → { value:[], open, q, chip, more }
 const CFG = {};    // id → last cfg
 const CB = {};     // id → change callback
 const st = (id) => (S[id] ||= { value: [], open: false, q: '', chip: 'all' });
@@ -40,27 +42,35 @@ function rowHtml(id, it, s, cfg, q) {
   const on = s.value.includes(it.id);
   const name = q ? esc(it.name).replace(new RegExp(`(${reEsc(esc(q))})`, 'ig'), '<b>$1</b>') : esc(it.name);
   const quiet = cfg.countLabel && !it.count;
+  // Search results have no group heads, so each row says which group it is in.
+  const sub = [...new Set([q ? it.group : '', it.meta])].filter(Boolean).join(' · ');
   return `<div class="row ${on ? 'on' : ''} ${quiet ? 'quiet' : ''}" data-scope-row="${id}" data-v="${esc(it.id)}">
     ${cfg.multi ? '<span class="cb"><i class="fas fa-check"></i></span>' : ''}
     <span class="ic" style="--c:${esc(it.color || 'var(--ncm-secondary)')}">${it.img ? `<img src="${esc(it.img)}" alt="">` : `<i class="fas ${esc(it.icon || cfg.icon || 'fa-circle')}"></i>`}</span>
-    <div style="min-width:0"><div class="nm">${name}</div>${it.meta ? `<div class="mt">${esc(it.meta)}</div>` : ''}</div>
+    <div style="min-width:0"><div class="nm">${name}</div>${sub ? `<div class="mt">${esc(sub)}</div>` : ''}</div>
     ${cfg.multi ? `<span class="only" data-scope-only="${id}" data-v="${esc(it.id)}">Only</span>` : ''}${cfg.countLabel ? `<span class="cnt">${it.count || '—'}</span>` : '<span></span>'}
   </div>`;
 }
 
-function popHtml(id) {
+/** The open popover's markup (exported for the sims). */
+export function popHtml(id) {
   const cfg = CFG[id], s = st(id), q = s.q.trim().toLowerCase();
   const items = cfg.items || [];
   const groups = [...new Set(items.map((i) => i.group || ''))];
-  const chipDefs = [['all', 'All', items.length]];
-  if (cfg.countLabel) chipDefs.push(['active', cfg.activeLabel || 'Has activity', items.filter((i) => i.count).length]);
-  if (s.value.length && cfg.multi) chipDefs.push(['picked', 'Picked', s.value.length]);
-  if (groups.filter(Boolean).length > 1) groups.filter(Boolean).forEach((g) => chipDefs.push([`g:${g}`, g, items.filter((i) => i.group === g).length]));
   const hay = (i) => `${i.name} ${i.meta || ''} ${i.group || ''}`.toLowerCase();
-  const pass = (i) => (!q || hay(i).includes(q))
-    && (s.chip === 'all' || (s.chip === 'active' && i.count) || (s.chip === 'picked' && s.value.includes(i.id)) || s.chip === `g:${i.group}`);
+  const found = q ? items.filter((i) => hay(i).includes(q)) : items;
+  const chipDefs = [['all', 'All', found.length]];
+  if (cfg.countLabel) chipDefs.push(['active', cfg.activeLabel || 'Has activity', found.filter((i) => i.count).length]);
+  if (s.value.length && cfg.multi) chipDefs.push(['picked', 'Picked', s.value.length]);
+  if (groups.filter(Boolean).length > 1) {
+    for (const g of groups.filter(Boolean)) {
+      const n = found.filter((i) => i.group === g).length;
+      if (n || s.chip === `g:${g}`) chipDefs.push([`g:${g}`, g, n]);   // the picked group stays, so it can be left again
+    }
+  }
+  const pass = (i) => (s.chip === 'all' || (s.chip === 'active' && i.count) || (s.chip === 'picked' && s.value.includes(i.id)) || s.chip === `g:${i.group}`);
   const sorted = (arr) => [...arr].sort((a, b) => (b.count || 0) - (a.count || 0) || String(a.name).localeCompare(String(b.name)));
-  const shown = items.filter(pass);
+  const shown = found.filter(pass);
   const flat = !!q || s.chip !== 'all';
   const body = shown.length === 0
     ? `<div class="empty">Nothing matches${q ? ` “${esc(s.q)}”` : ''}.<br>${q ? `<a data-scope-clearq="${id}">Clear search</a>` : ''}${s.chip !== 'all' ? `${q ? ' · ' : ''}<a data-scope-chip="${id}" data-c="all">Show all</a>` : ''}</div>`
@@ -72,7 +82,7 @@ function popHtml(id) {
   const pinned = (cfg.pinned || []).filter((p) => !q || p.name.toLowerCase().includes(q));
   return `<div class="ncm-scope-pop ${cfg.multi ? 'multi' : 'single'}" data-scope-pop="${id}">
     <div class="sr"><i class="fas fa-magnifying-glass"></i><input type="text" data-scope-q="${id}" value="${esc(s.q)}" placeholder="Search ${esc(cfg.nouns || 'items')}…" autocomplete="off"><span class="ct">${shown.length} / ${items.length}</span></div>
-    ${chipDefs.length > 1 ? `<div class="chips">${chipDefs.map(([k, l, n]) => `<span class="chip ${s.chip === k ? 'on' : ''}" data-scope-chip="${id}" data-c="${esc(k)}">${esc(l)}<span class="n">${n}</span></span>`).join('')}</div>` : ''}
+    ${chipDefs.length > 1 ? `<div class="chips ${s.more ? 'is-all' : ''}">${chipDefs.map(([k, l, n]) => `<span class="chip ${s.chip === k ? 'on' : ''}" data-scope-chip="${id}" data-c="${esc(k)}"><span class="l">${esc(l)}</span><span class="n">${n}</span></span>`).join('')}</div>` : ''}
     <div class="list">${pinned.length ? `<div class="pin">${pinned.map((p) => rowHtml(id, p, s, { ...cfg, countLabel: '' }, q)).join('')}</div>` : ''}${body}</div>
     <div class="ft">${cfg.multi
       ? `<span>${s.value.length ? `${s.value.length} picked` : `All ${esc(cfg.nouns || 'items')}`}</span>${s.value.length ? `<a data-scope-clear="${id}">Clear</a>` : ''}<span class="grow"></span><a data-scope-close="${id}">Done</a>`
@@ -111,6 +121,28 @@ function changed(id) {
   queueAfter();
 }
 
+/**
+ * Two rows of chips; the rest go behind "+N more". The chips never shrink, so without this a world with 20 scene
+ * folders filled the popover and left the results no height at all (Aegaeon's group, 2026-12-30).
+ */
+export function fitChips(pop) {
+  const box = pop?.querySelector('.chips'); if (!box) return;
+  const id = pop.dataset.scopePop, chips = [...box.querySelectorAll('.chip')];
+  const tops = [...new Set(chips.map((c) => c.offsetTop))];
+  if (tops.length <= 2) { box.classList.remove('is-all'); return; }
+  const more = document.createElement('span'); more.className = 'chip more'; more.dataset.scopeMore = id;
+  if (st(id).more) { more.textContent = 'Fewer'; chips[0].after(more); return; }
+  // The picked chip must stay in sight: move it up beside "All" when it would be folded away.
+  const on = chips.find((c) => c.classList.contains('on'));
+  if (on && on.offsetTop > tops[1]) { chips.splice(chips.indexOf(on), 1); chips.splice(1, 0, on); chips[0].after(on); }
+  const folded = chips.filter((c) => c.offsetTop > tops[1]);
+  const fold = (c) => { c.hidden = true; more.textContent = `+${folded.length} more`; };
+  folded.forEach(fold); box.append(more);
+  for (let i = chips.length - folded.length - 1; i > 1 && more.offsetTop > tops[1]; i--) { folded.push(chips[i]); fold(chips[i]); }
+}
+
+const toTop = (id) => { const l = document.querySelector(`[data-scope-pop="${id}"] .list`); if (l) l.scrollTop = 0; };
+
 /** Repaint only the open popover (search, chips) so typing never loses focus. */
 function rerenderPop(id) {
   const pop = document.querySelector(`[data-scope-pop="${id}"]`); if (!pop) return;
@@ -118,8 +150,13 @@ function rerenderPop(id) {
   const tmp = document.createElement('div'); tmp.innerHTML = popHtml(id);
   const fresh = tmp.firstElementChild;
   if (fresh) { pop.innerHTML = fresh.innerHTML; pop.classList.toggle('multi', fresh.classList.contains('multi')); pop.classList.toggle('single', fresh.classList.contains('single')); }
+  fitChips(pop);
   const l = pop.querySelector('.list'); if (l) l.scrollTop = sc;
-  const b = document.querySelector(`[data-scope-btn="${id}"]`); if (b) b.outerHTML = btnHtml(id);
+  const b = document.querySelector(`[data-scope-btn="${id}"]`); if (b) {
+    // Opened above its button: a search makes it shorter, so its bottom edge is the one that stays put.
+    if (pop.dataset.up) pop.style.top = `${Math.max(8, b.getBoundingClientRect().top - pop.offsetHeight - 4)}px`;
+    b.outerHTML = btnHtml(id);
+  }
 }
 
 let noFocus = false;
@@ -156,6 +193,7 @@ export const ScopePicker = {
       const b = document.querySelector(`[data-scope-btn="${id}"]`);
       if (!b) { S[id].open = false; continue; }
       if (document.querySelector(`[data-scope-pop="${id}"]`)) continue;
+      S[id].more = false;   // opens folded
       const tmp = document.createElement('div'); tmp.innerHTML = popHtml(id);
       const pop = tmp.firstElementChild; if (!pop) continue;
       pop.classList.add('ncm-app');   // the token scope + typography; .ncm-app is position:fixed, as the popover is
@@ -163,6 +201,7 @@ export const ScopePicker = {
       if (themed) pop.setAttribute('data-ncm-admin-theme', themed.getAttribute('data-ncm-admin-theme'));
       pop.setAttribute('data-ncm-scanlines', 'false');
       document.body.appendChild(pop);
+      fitChips(pop);
     }
     document.querySelectorAll('[data-scope-pop]').forEach((p) => {
       const b = document.querySelector(`[data-scope-btn="${p.dataset.scopePop}"]`);
@@ -170,7 +209,9 @@ export const ScopePicker = {
       const r = b.getBoundingClientRect(), w = 330, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
       p.style.left = `${Math.max(8, Math.min(r.left, vw - w - 8))}px`;
       const below = r.bottom + 4, ph = Math.min(400, p.offsetHeight || 400);
-      p.style.top = `${below + ph > vh - 8 && r.top - ph - 4 > 8 ? r.top - ph - 4 : below}px`;
+      const up = below + ph > vh - 8 && r.top - ph - 4 > 8;
+      p.style.top = `${up ? r.top - ph - 4 : below}px`;
+      if (up) p.dataset.up = '1'; else delete p.dataset.up;
       const inp = p.querySelector('input');
       if (inp && !noFocus && !p.dataset.focused) { p.dataset.focused = '1'; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
@@ -196,8 +237,9 @@ if (typeof document !== 'undefined' && !globalThis.__ncmScopePickerWired) {
       else { s.value = [v]; s.open = false; s.q = ''; changed(id); }
       return;
     }
-    const chip = t.closest('[data-scope-chip]'); if (chip) { e.stopPropagation(); const id = chip.dataset.scopeChip; st(id).chip = chip.dataset.c; rerenderPop(id); return; }
-    const cq = t.closest('[data-scope-clearq]'); if (cq) { e.stopPropagation(); st(cq.dataset.scopeClearq).q = ''; rerenderPop(cq.dataset.scopeClearq); return; }
+    const more = t.closest('[data-scope-more]'); if (more) { e.stopPropagation(); const id = more.dataset.scopeMore; st(id).more = !st(id).more; rerenderPop(id); return; }
+    const chip = t.closest('[data-scope-chip]'); if (chip) { e.stopPropagation(); const id = chip.dataset.scopeChip; Object.assign(st(id), { chip: chip.dataset.c, more: false }); rerenderPop(id); toTop(id); return; }
+    const cq = t.closest('[data-scope-clearq]'); if (cq) { e.stopPropagation(); st(cq.dataset.scopeClearq).q = ''; rerenderPop(cq.dataset.scopeClearq); toTop(cq.dataset.scopeClearq); return; }
     const done = t.closest('[data-scope-close]'); if (done) { e.stopPropagation(); st(done.dataset.scopeClose).open = false; changed(done.dataset.scopeClose); return; }
     if (t.closest('[data-scope-pop]')) { e.stopPropagation(); return; }
     const openId = Object.keys(S).find((k) => S[k].open);
@@ -206,7 +248,7 @@ if (typeof document !== 'undefined' && !globalThis.__ncmScopePickerWired) {
   document.addEventListener('input', (e) => {
     const q = e.target.closest?.('[data-scope-q]'); if (!q) return;
     const id = q.dataset.scopeQ; st(id).q = q.value;
-    const caret = q.selectionStart; rerenderPop(id);
+    const caret = q.selectionStart; rerenderPop(id); toTop(id);
     const n = document.querySelector(`[data-scope-q="${id}"]`); if (n) { n.focus(); n.setSelectionRange(caret, caret); }
   });
   document.addEventListener('keydown', (e) => {

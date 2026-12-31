@@ -3,6 +3,14 @@
 All notable changes to Night City Messenger. Versions follow `MAJOR.MINOR.PATCH`:
 patch = fixes, minor = new features, major = breaking changes.
 
+## [2.6.4] — 2026-12-30
+
+### Fixed
+
+- **Pickers with a lot of folders show their list again.** In a world with many scene folders, the folder buttons filled the scene picker in Admin → Networks and left no room for the scenes, so a search counted its matches but showed none of them. The folder buttons now stop at two rows, with "+N more" for the rest. Thanks to Aegaeon for the report.
+- **Searching a picker shows only the folders with matches,** and each result says which folder it's in. A new search starts at the top of the list.
+- This applies to every picker of this kind in the Admin Panel: networks, scenes, people and filters.
+
 ## [2.6.3] — 2026-12-29
 
 ### Added
